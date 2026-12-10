@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英語怪物挑戰賽｜終極關卡大螢幕</title>
+<style>
+  :root { --bg1:#1d1240; --bg2:#4b2fa0; --gold:#ffc83d; --ink:#2d2340; --purple:#7c4dff; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; }
+  body { font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; background: radial-gradient(circle at 50% -10%, var(--bg2), var(--bg1) 70%) fixed; color:#fff; overflow: hidden; }
+  .en { font-family: "Segoe UI", Arial, sans-serif; }
+  button { font-family: inherit; cursor: pointer; border:0; border-radius: 16px; font-weight: bold; }
+  .login { max-width: 460px; margin: 12vh auto; background:#fffdf7; color: var(--ink); border-radius: 24px; padding: 30px; text-align:center; }
+  .login h1 { margin-top: 0; }
+  .login input, .login select { font-size: 22px; padding: 12px; width: 100%; border: 3px solid #e8def5; border-radius: 14px; margin: 8px 0; font-family: inherit; }
+  .login button { font-size: 22px; padding: 14px 30px; background: var(--gold); color:#3a2400; margin-top: 10px; }
+  .err { color: #e5484d; font-weight: bold; min-height: 1.4em; margin-top: 10px; }
+  #stage { display:none; height: 100vh; flex-direction: column; }
+  .top { display:flex; align-items:center; gap: 16px; padding: 16px 26px; font-size: 22px; }
+  .top .t { font-weight: bold; font-size: 26px; }
+  .top .sp { flex: 1; }
+  .top select, .top button { font-size: 18px; padding: 8px 14px; border-radius: 12px; }
+  .main { flex: 1; display:flex; flex-direction: column; align-items:center; justify-content:center; text-align:center; padding: 0 30px; }
+  .no { font-size: 13vh; font-weight: bold; color: var(--gold); text-shadow: 0 6px 0 rgba(0,0,0,.3); line-height: 1.1; }
+  .kind { font-size: 3.6vh; color: #d9ccff; margin-top: 1vh; }
+  .ask { font-size: 8vh; font-weight: bold; margin-top: 3vh; min-height: 10vh; }
+  .ans { font-size: 6vh; margin-top: 2vh; color: #9ff0b8; min-height: 8vh; }
+  .ans small { display:block; font-size: 3vh; color: #d9ccff; }
+  .play { margin-top: 3vh; font-size: 5vh; padding: 2vh 6vh; background: #22a565; color:#fff; box-shadow: 0 8px 0 #16804c; }
+  .play:active { transform: translateY(5px); box-shadow: 0 3px 0 #16804c; }
+  .cd { margin-top: 2.5vh; width: 50vw; height: 2.2vh; background: rgba(255,255,255,.15); border-radius: 999px; overflow:hidden; }
+  .cd i { display:block; height:100%; width:0; background: var(--gold); }
+  .cdt { font-size: 3vh; margin-top: 1vh; color: #d9ccff; min-height: 4vh; }
+  .nav { display:flex; justify-content: center; gap: 18px; padding: 18px 0 28px; }
+  .nav button { font-size: 26px; padding: 14px 34px; background: #fffdf7; color: var(--ink); }
+  .nav button.gold { background: var(--gold); color:#3a2400; }
+  .dots { display:flex; gap: 8px; justify-content:center; flex-wrap: wrap; padding: 0 20px; }
+  .dots span { width: 34px; height: 34px; line-height: 34px; border-radius: 50%; background: rgba(255,255,255,.15); font-size: 15px; cursor: pointer; }
+  .dots span.on { background: var(--gold); color:#3a2400; font-weight: bold; }
+  .dots span.done { background: rgba(255,255,255,.4); }
+  .help { font-size: 15px; color: #b7a8e0; text-align:center; padding-bottom: 10px; }
+  body::before { content:''; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+    background-image: radial-gradient(2px 2px at 10% 20%, #fff8, transparent), radial-gradient(1.5px 1.5px at 30% 70%, #fff6, transparent),
+      radial-gradient(2px 2px at 55% 15%, #fff7, transparent), radial-gradient(1.5px 1.5px at 75% 55%, #fff5, transparent),
+      radial-gradient(2px 2px at 88% 30%, #fff8, transparent), radial-gradient(1.5px 1.5px at 20% 90%, #fff5, transparent); }
+  .deco { position: fixed; font-size: 9vh; opacity: .22; pointer-events: none; animation: bob 3s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-14px); } }
+  .no { background: linear-gradient(180deg, #fff6c9, #ffc83d 60%, #ff9f1c); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 6px 0 rgba(60,20,0,.45)); }
+  .ask { text-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  .play.playing { background: #f59e0b; box-shadow: 0 8px 0 #b45309; }
+</style>
+</head>
+<body>
+<div class="login" id="login">
+  <h1>🛡️ 終極關卡大螢幕</h1>
+  <p>給老師用：接投影機和喇叭播放題目。</p>
+  <input id="iPw" type="password" placeholder="老師密碼">
+  <select id="iGrade"><option value="4">四年級</option><option value="5">五年級</option><option value="6">六年級</option></select>
+  <button id="bGo">開始</button>
+  <div class="err" id="eLogin"></div>
+</div>
+
+<div id="stage">
+  <div class="deco" style="left:3vw;top:30vh">👾</div><div class="deco" style="right:4vw;top:24vh;animation-delay:.8s">🐲</div>
+  <div class="deco" style="left:8vw;bottom:22vh;animation-delay:1.4s">👻</div><div class="deco" style="right:9vw;bottom:26vh;animation-delay:.4s">👹</div>
+  <div class="top">
+    <span class="t" id="title"></span><span class="sp"></span>
+    <label>語速 <select id="rate"><option value="0.7">慢</option><option value="0.85" selected>中</option><option value="1">正常</option></select></label>
+    <label>每題 <select id="secs"><option value="20">20 秒</option><option value="30" selected>30 秒</option><option value="45">45 秒</option><option value="60">60 秒</option></select></label>
+    <button id="bAns">顯示答案</button>
+    <button id="bExit">換年級</button>
+  </div>
+  <div class="main">
+    <div class="no" id="no"></div>
+    <div class="kind" id="kind"></div>
+    <div class="ask" id="ask"></div>
+    <button class="play" id="bPlay">🔊 播放題目</button>
+    <div class="cd"><i id="cdBar"></i></div>
+    <div class="cdt" id="cdt"></div>
+    <div class="ans" id="ans"></div>
+  </div>
+  <div class="dots" id="dots"></div>
+  <div class="nav"><button id="bPrev">◀ 上一題</button><button class="gold" id="bNext">下一題 ▶</button></div>
+  <div class="help">鍵盤：空白鍵＝播放、← → 換題、A＝顯示／隱藏答案。每題播放會念兩次。</div>
+</div>
+
+<script>
+'use strict';
+// ===== 部署後把 Apps Script 網址貼在這裡（和 index.html 一樣） =====
+const SCRIPT_URL = '';
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const API = (LOCAL && new URLSearchParams(location.search).get('api')) || SCRIPT_URL;
+const $ = id => document.getElementById(id);
+const GNAME = { 4: '四年級', 5: '五年級', 6: '六年級' };
+let QS = [], I = 0, showAns = false, played = {}, cdT = null, cdEnd = 0, grade = 4, playId = 0;
+
+async function api(p) {
+  if (!API) throw new Error('還沒有設定 SCRIPT_URL');
+  const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p) });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || '發生錯誤');
+  return j;
+}
+let VOICE = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices();
+  VOICE = vs.find(v => /en[-_]US/i.test(v.lang) && /zira|jenny|aria|female/i.test(v.name)) || vs.find(v => /en[-_]US/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
+}
+pickVoice(); speechSynthesis.onvoiceschanged = pickVoice;
+function sayOnce(text) {
+  return new Promise(res => {
+    const u = new SpeechSynthesisUtterance(text);
+    if (VOICE) u.voice = VOICE;
+    u.lang = VOICE ? VOICE.lang : 'en-US';
+    u.rate = Number($('rate').value);
+    u.onend = u.onerror = () => res();
+    speechSynthesis.speak(u);
+  });
+}
+async function play() {
+  const q = QS[I]; if (!q) return;
+  speechSynthesis.cancel();
+  $('bPlay').disabled = true; $('bPlay').classList.add('playing'); $('bPlay').textContent = '🔊 播放中…';
+  const my = ++playId;
+  await sayOnce(q.say);
+  await new Promise(r => setTimeout(r, 1500));
+  if (my !== playId) return;          // 播放中換題了
+  await sayOnce(q.say);
+  if (my !== playId) return;
+  $('bPlay').disabled = false; $('bPlay').classList.remove('playing'); $('bPlay').textContent = '🔊 再播一次';
+  played[I] = true; dots();
+  startCd();
+}
+function startCd() {
+  clearInterval(cdT);
+  const secs = Number($('secs').value);
+  cdEnd = Date.now() + secs * 1000;
+  const f = () => {
+    const left = Math.max(0, (cdEnd - Date.now()) / 1000);
+    $('cdBar').style.width = (left / secs * 100) + '%';
+    $('cdt').textContent = left > 0 ? '作答時間 ' + Math.ceil(left) + ' 秒' : '⏰ 時間到，準備下一題';
+    if (left <= 0) clearInterval(cdT);
+  };
+  f(); cdT = setInterval(f, 200);
+}
+function render() {
+  const q = QS[I];
+  clearInterval(cdT); $('cdBar').style.width = '0'; $('cdt').textContent = '';
+  speechSynthesis.cancel(); playId++;
+  $('bPlay').disabled = false; $('bPlay').classList.remove('playing'); $('bPlay').textContent = played[I] ? '🔊 再播一次' : '🔊 播放題目';
+  $('no').textContent = '第 ' + (I + 1) + ' 題';
+  if (!q) { $('kind').textContent = '（這一題還沒有出題，請到試算表「團體題目」補上）'; $('ask').textContent = ''; $('ans').textContent = ''; dots(); return; }
+  $('kind').textContent = q.ask ? '聽句子，回答問題（拼出英文）' : '聽單字，拼出英文';
+  $('ask').textContent = q.ask || '';
+  $('ans').innerHTML = showAns ? '<span class="en">' + esc(q.ans) + '</span>' + (q.alts.length ? '<small>也算對：' + esc(q.alts.join('、')) + '</small>' : '') + '<small class="en">' + esc(q.say) + '</small>' : '';
+  $('bAns').textContent = showAns ? '隱藏答案' : '顯示答案';
+  $('bPrev').disabled = I === 0; $('bNext').disabled = I >= 19;
+  dots();
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function dots() {
+  $('dots').innerHTML = Array.from({ length: 20 }, (_, i) => '<span class="' + (i === I ? 'on' : played[i] ? 'done' : '') + '" data-i="' + i + '">' + (i + 1) + '</span>').join('');
+}
+$('dots').onclick = e => { const s = e.target.closest('[data-i]'); if (s) { I = +s.dataset.i; render(); } };
+$('bPlay').onclick = play;
+$('bPrev').onclick = () => { if (I > 0) { I--; render(); } };
+$('bNext').onclick = () => { if (I < 19) { I++; render(); } };
+$('bAns').onclick = () => {
+  if (!showAns && !confirm('答案會顯示在大螢幕上，確定所有隊伍都交卷了嗎？')) return;
+  showAns = !showAns; render();
+};
+$('bExit').onclick = () => { if (confirm('離開這個年級的播放畫面？')) location.reload(); };
+document.addEventListener('keydown', e => {
+  if ($('stage').style.display !== 'flex') return;
+  if (e.key === ' ') { e.preventDefault(); if (!$('bPlay').disabled) play(); }
+  if (e.key === 'ArrowRight') $('bNext').click();
+  if (e.key === 'ArrowLeft') $('bPrev').click();
+  if (e.key === 'a' || e.key === 'A') $('bAns').click();
+});
+$('iPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('bGo').click(); });
+$('bGo').onclick = async () => {
+  grade = Number($('iGrade').value);
+  $('bGo').disabled = true; $('eLogin').textContent = '';
+  try {
+    const r = await api({ action: 'gq', pw: $('iPw').value, grade });
+    QS = r.qs; I = 0; showAns = false; played = {};
+    $('title').textContent = '🛡️ 英語怪物挑戰賽・終極關卡・' + GNAME[grade];
+    $('login').style.display = 'none'; $('stage').style.display = 'flex';
+    if (!VOICE) pickVoice();
+    render();
+    if (!VOICE) alert('這台電腦找不到英語語音，請改用 Edge 或 Chrome 瀏覽器。');
+  } catch (e) { $('eLogin').textContent = e.message; }
+  $('bGo').disabled = false;
+};
+</script>
+</body>
+</html>

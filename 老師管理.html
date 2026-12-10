@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英語怪物挑戰賽｜老師管理</title>
+<style>
+  :root { --bg:#f6f2fb; --ink:#2d2340; --sub:#7a6c93; --gold:#ffc83d; --line:#e6dcf3; --red:#e5484d; --green:#22a565; --blue:#3b82f6; --purple:#7c4dff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; background: var(--bg); color: var(--ink); }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 18px; }
+  h1 { margin: 6px 0 14px; font-size: 28px; }
+  .card { background:#fff; border-radius: 16px; padding: 18px; box-shadow: 0 3px 0 var(--line), 0 6px 18px rgba(60,30,100,.08); margin-bottom: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 20px; }
+  input, select { font-family: inherit; font-size: 16px; padding: 7px 10px; border: 2px solid var(--line); border-radius: 10px; }
+  button { font-family: inherit; font-size: 16px; padding: 8px 16px; border: 0; border-radius: 10px; background: var(--gold); color:#3a2400; font-weight: bold; cursor: pointer; }
+  button.gray { background:#ece6f5; color:#4a3f5c; } button.blue { background: var(--blue); color:#fff; }
+  button:disabled { opacity: .5; }
+  .row { display:flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 18px; }
+  .grid label { display:block; font-weight: bold; font-size: 14px; margin-bottom: 4px; }
+  .grid input, .grid select { width: 100%; }
+  .sub { grid-column: 1 / -1; font-weight: bold; color: var(--purple); border-bottom: 2px solid var(--line); padding-bottom: 4px; margin-top: 6px; }
+  .msg { min-height: 1.3em; font-weight: bold; margin-top: 8px; }
+  .msg.err { color: var(--red); } .msg.ok { color: var(--green); }
+  .tabs { display:flex; gap: 10px; margin-bottom: 16px; }
+  .tabs button { font-size: 19px; padding: 12px 26px; background:#fff; color: var(--ink); box-shadow: 0 3px 0 var(--line); }
+  .tabs button.on { background: var(--purple); color:#fff; box-shadow: 0 3px 0 #4b25c4; }
+  table { width:100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid #efe8f7; text-align: left; white-space: nowrap; }
+  th { background:#f4eeff; position: sticky; top: 0; }
+  td.wrap2 { white-space: normal; color: var(--sub); font-size: 13px; max-width: 320px; }
+  tr.top1 td { background:#fff3c4; } tr.top2 td { background:#eef1f6; } tr.top3 td { background:#fbece0; }
+  .warn { color: var(--red); font-weight: bold; }
+  .pill { display:inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; background:#eee; }
+  .pill.ing { background:#e3f0ff; color:#1d5fb8; } .pill.done { background:#e3f7ec; color:#16804c; } .pill.time { background:#fff0d6; color:#a35f00; } .pill.auto { background:#fde8e8; color:#b42318; }
+  .pass { color: var(--green); font-weight: bold; } .fail { color: var(--sub); }
+  .cards3 { display:grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .cards3 > div { border-radius: 14px; padding: 12px 14px; background:#fbf8ff; border: 2px solid var(--line); }
+  .cards3 h3 { margin: 0 0 8px; font-size: 18px; }
+  .cards3 .p { padding: 3px 0; }
+  .scroll { max-height: 560px; overflow: auto; }
+  .bar { display:inline-block; height: 10px; background: var(--red); border-radius: 5px; vertical-align: middle; }
+  .hide { display:none; }
+  .note { color: var(--sub); font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>👾 英語怪物挑戰賽｜老師管理</h1>
+
+  <div class="card" id="cLogin">
+    <h2>老師登入</h2>
+    <div class="row"><input id="iPw" type="password" placeholder="老師密碼"><button id="bLogin">登入</button></div>
+    <div class="msg err" id="mLogin"></div>
+  </div>
+
+  <div id="main" class="hide">
+    <div class="card">
+      <h2>⚙️ 比賽設定</h2>
+      <div class="grid">
+        <div><label>解鎖碼（開考時老師輸入，個人／團體共用）</label><input id="cCode" maxlength="12"></div>
+        <div><label>開放比賽</label><select id="cOpen"><option value="1">是：可以開考</option><option value="0">否：暫停開考</option></select></div>
+        <div><label>切換視窗幾次自動交卷（0＝只記錄）</label><input id="cAuto" type="number" min="0" max="99"></div>
+        <div class="sub">⚔️ 個人挑戰賽</div>
+        <div><label>場次名稱</label><input id="cContest" maxlength="20"></div>
+        <div><label>限時（分鐘）</label><input id="cLimit" type="number" min="1" max="30"></div>
+        <div class="sub">🛡️ 團體挑戰賽（終極關卡）</div>
+        <div><label>場次名稱</label><input id="cTContest" maxlength="20"></div>
+        <div><label>限時（分鐘，從各隊按開始起算）</label><input id="cTLimit" type="number" min="1" max="60"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button id="bSave">儲存設定</button><span class="note">場次名稱換掉就是新的比賽，每個人／每隊可以再考一次，舊成績會保留。正式比賽期間請不要改。團體題目請到試算表的「團體題目」工作表修改。</span></div>
+      <div class="msg" id="mSave"></div>
+    </div>
+
+    <div class="tabs"><button class="on" data-tab="solo">⚔️ 個人挑戰賽</button><button data-tab="team">🛡️ 團體挑戰賽</button></div>
+
+    <!-- 個人 -->
+    <div id="tabSolo">
+      <div class="card">
+        <div class="row">
+          <label>場次 <select id="fContest"></select></label>
+          <label>年級 <select id="fGrade"><option value="4">四年級</option><option value="5">五年級</option><option value="6">六年級</option></select></label>
+          <label>班級 <select id="fCls"><option value="">全年級</option></select></label>
+          <button class="gray" id="bReload">🔄 重新整理</button>
+          <label><input type="checkbox" id="fAuto"> 每 15 秒自動更新</label>
+          <button class="blue" id="bCsv">⬇ 匯出成績 CSV</button>
+        </div>
+        <div class="msg" id="mList"></div>
+      </div>
+      <div class="card">
+        <h2>👑 英語怪物征服王（MVP，<span id="mvpTitle"></span>）</h2>
+        <div id="mvp"></div>
+        <div class="note">各年級個人挑戰賽最高分；同分全部列出（增額錄取）。</div>
+      </div>
+      <div class="card">
+        <h2>🏅 過關統計（80 分以上，英語怪物勇者獎）</h2>
+        <div class="scroll" style="max-height:300px"><table><thead><tr><th>班級</th><th>已交卷</th><th>過關人數</th><th>過關率</th><th>過關名單</th></tr></thead><tbody id="passBody"></tbody></table></div>
+      </div>
+      <div class="card">
+        <h2>📊 成績排行 <span class="note" id="sumTxt"></span></h2>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>名次</th><th>班級</th><th>座號</th><th>姓名</th><th>總分</th><th>答對</th><th>過關</th><th>用時</th><th>離開畫面</th><th>狀態</th><th>開始</th><th>錯誤單字</th><th></th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>❌ 最常錯的單字（<span id="wTitle"></span>）</h2>
+        <div class="note">全年級統計，被考 3 次以上的單字才列出。可以拿來做補救教學。</div>
+        <div class="scroll" style="max-height:420px">
+          <table><thead><tr><th>單字</th><th>中文</th><th>被考次數</th><th>答錯次數</th><th>錯誤率</th></tr></thead><tbody id="wbody"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 團體 -->
+    <div id="tabTeam" class="hide">
+      <div class="card">
+        <div class="row">
+          <label>場次 <select id="gContest"></select></label>
+          <label>年級 <select id="gGrade"><option value="4">四年級</option><option value="5">五年級</option><option value="6">六年級</option></select></label>
+          <button class="gray" id="gReload">🔄 重新整理</button>
+          <label><input type="checkbox" id="gAuto"> 每 15 秒自動更新</label>
+          <button class="blue" id="gCsv">⬇ 匯出團體成績 CSV</button>
+        </div>
+        <div class="msg" id="gMsg"></div>
+      </div>
+      <div class="card">
+        <h2>🏆 怪物聯盟合作獎・前三名（<span id="gTitle"></span>）</h2>
+        <div class="cards3" id="gPod"></div>
+        <div class="note" style="margin-top:8px">同分名次相同，一起錄取（增額錄取）。</div>
+      </div>
+      <div class="card">
+        <h2>📋 各隊成績 <span class="note" id="gSum"></span></h2>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>名次</th><th>組別</th><th>隊名</th><th>隊員</th><th>總分</th><th>答對</th><th>用時</th><th>離開畫面</th><th>狀態</th><th>作答內容（○對 ×錯）</th><th></th></tr></thead>
+            <tbody id="gBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ===== 部署後把 Apps Script 網址貼在這裡（和 index.html 一樣） =====
+const SCRIPT_URL = '';
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const API = (LOCAL && new URLSearchParams(location.search).get('api')) || SCRIPT_URL;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const GN = { 4: '四年級', 5: '五年級', 6: '六年級' };
+let PW = '', CFG = null, DATA = null, GDATA = null, TAB = 'solo', autoT = null;
+
+async function api(p) {
+  if (!API) throw new Error('還沒有設定 SCRIPT_URL');
+  const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ pw: PW }, p)) });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || '發生錯誤');
+  return j;
+}
+function msg(id, t, ok) { $(id).textContent = t; $(id).className = 'msg ' + (ok ? 'ok' : 'err'); }
+const nowT = () => '更新時間 ' + new Date().toLocaleTimeString('zh-TW', { hour12: false });
+function fmtT(t) { if (t == null) return ''; const s = Math.round(t); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function pill(st) { const c = { '作答中': 'ing', '已交卷': 'done', '時間到': 'time', '切換過多自動交卷': 'auto' }[st] || ''; return '<span class="pill ' + c + '">' + esc(st) + '</span>'; }
+// 同分同名次（增額錄取），不比用時
+function rank(list, key) {
+  const done = list.filter(s => s.done).sort((a, b) => b.score - a.score || key(a, b));
+  let r = 0, prev = null;
+  done.forEach((s, i) => { if (prev === null || prev !== s.score) r = i + 1; s.rank = r; prev = s.score; });
+  return done.concat(list.filter(s => !s.done).sort(key).map(s => Object.assign(s, { rank: null })));
+}
+function csv(name, head, rows) {
+  const q = v => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + [head].concat(rows).map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = name; a.click();
+}
+
+// ---------- 登入、設定 ----------
+$('iPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('bLogin').click(); });
+$('bLogin').onclick = async () => {
+  PW = $('iPw').value; $('bLogin').disabled = true;
+  try {
+    const r = await api({ action: 'tlogin' });
+    try { sessionStorage.setItem('mk_pw', PW); } catch (e) {}
+    fillCfg(r.cfg);
+    $('cLogin').classList.add('hide'); $('main').classList.remove('hide');
+    await reload(true);
+  } catch (e) { msg('mLogin', e.message); }
+  $('bLogin').disabled = false;
+};
+function fillCfg(c) {
+  CFG = c;
+  $('cCode').value = c.code; $('cOpen').value = c.open ? '1' : '0'; $('cAuto').value = c.autoSubmit;
+  $('cContest').value = c.contest; $('cLimit').value = c.limit; $('cTContest').value = c.tContest; $('cTLimit').value = c.tLimit;
+}
+$('bSave').onclick = async () => {
+  const cfg = { code: $('cCode').value.trim(), open: $('cOpen').value === '1', autoSubmit: Number($('cAuto').value), contest: $('cContest').value.trim(), limit: Number($('cLimit').value), tContest: $('cTContest').value.trim(), tLimit: Number($('cTLimit').value) };
+  const changed = [];
+  if (CFG && cfg.contest !== CFG.contest) changed.push('個人場次改成「' + cfg.contest + '」');
+  if (CFG && cfg.tContest !== CFG.tContest) changed.push('團體場次改成「' + cfg.tContest + '」');
+  if (changed.length && !confirm(changed.join('、') + '：這就是新的比賽，每個人／每隊都可以再考一次（舊成績保留）。確定嗎？')) return;
+  $('bSave').disabled = true;
+  try { const r = await api({ action: 'tcfg', cfg }); fillCfg(r.cfg); msg('mSave', '✅ 已儲存', true); await reload(true); }
+  catch (e) { msg('mSave', e.message); }
+  $('bSave').disabled = false;
+};
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  TAB = b.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
+  $('tabSolo').classList.toggle('hide', TAB !== 'solo'); $('tabTeam').classList.toggle('hide', TAB !== 'team');
+  reload(false);
+});
+function setAuto(on) { clearInterval(autoT); $('fAuto').checked = $('gAuto').checked = on; if (on) autoT = setInterval(() => reload(false), 15000); }
+$('fAuto').onchange = () => setAuto($('fAuto').checked);
+$('gAuto').onchange = () => setAuto($('gAuto').checked);
+
+function fillContests(sel, list, cur, want) {
+  const cs = list.slice(); if (cs.indexOf(cur) < 0) cs.push(cur);
+  sel.innerHTML = cs.map(c => '<option>' + esc(c) + '</option>').join('');
+  sel.value = want;
+}
+async function reload(toCurrent) {
+  try {
+    if (TAB === 'solo') {
+      const want = toCurrent || !$('fContest').value ? CFG.contest : $('fContest').value;
+      DATA = await api({ action: 'tlist', contest: want });
+      fillContests($('fContest'), DATA.contests, CFG.contest, want);
+      msg('mList', nowT(), true); renderSolo();
+    } else {
+      const want = toCurrent || !$('gContest').value ? CFG.tContest : $('gContest').value;
+      GDATA = await api({ action: 'glist', contest: want });
+      fillContests($('gContest'), GDATA.contests, CFG.tContest, want);
+      msg('gMsg', nowT(), true); renderTeam();
+    }
+  } catch (e) { msg(TAB === 'solo' ? 'mList' : 'gMsg', e.message); }
+}
+$('bReload').onclick = () => reload(false); $('gReload').onclick = () => reload(false);
+$('fContest').onchange = () => reload(false); $('gContest').onchange = () => reload(false);
+$('fGrade').onchange = () => { $('fCls').value = ''; renderSolo(); };
+$('fCls').onchange = renderSolo; $('gGrade').onchange = renderTeam;
+
+// ---------- 個人 ----------
+const bySeat = (a, b) => a.cls.localeCompare(b.cls) || a.seat - b.seat;
+function soloCur() {
+  const g = Number($('fGrade').value), inG = DATA.list.filter(s => s.grade === g);
+  const classes = Array.from(new Set(inG.map(s => s.cls))).sort(), keep = $('fCls').value;
+  $('fCls').innerHTML = '<option value="">全年級</option>' + classes.map(c => '<option>' + c + '</option>').join('');
+  $('fCls').value = classes.indexOf(keep) >= 0 ? keep : '';
+  const cls = $('fCls').value;
+  return { g, cls, inG, list: rank(cls ? inG.filter(s => s.cls === cls) : inG, bySeat) };
+}
+function renderSolo() {
+  if (!DATA) return;
+  const cur = soloCur(), list = cur.list, done = list.filter(s => s.done);
+  const ct = $('fContest').value;
+  // MVP：全年級最高分（不看班級篩選）
+  const gDone = cur.inG.filter(s => s.done), top = gDone.length ? Math.max.apply(null, gDone.map(s => s.score)) : null;
+  $('mvpTitle').textContent = ct + '・' + GN[cur.g];
+  $('mvp').innerHTML = top == null ? '<span class="note">還沒有人交卷。</span>' :
+    gDone.filter(s => s.score === top).sort(bySeat).map(s => '<div style="font-size:20px;padding:4px 0">👑 <b>' + esc(s.cls) + ' 班 ' + s.seat + ' 號 ' + esc(s.name) + '</b>　' + s.score + ' 分</div>').join('');
+  // 過關統計（全年級，依班級）
+  const classes = Array.from(new Set(cur.inG.map(s => s.cls))).sort();
+  $('passBody').innerHTML = classes.map(c => {
+    const d = cur.inG.filter(s => s.cls === c && s.done), p = d.filter(s => s.pass).sort(bySeat);
+    return '<tr><td>' + esc(c) + '</td><td>' + d.length + '</td><td class="pass">' + p.length + '</td><td>' + (d.length ? Math.round(p.length / d.length * 100) + '%' : '-') + '</td><td class="wrap2">' + p.map(s => s.seat + '號' + esc(s.name)).join('、') + '</td></tr>';
+  }).join('') || '<tr><td colspan="5" class="note">還沒有資料。</td></tr>';
+  const avg = done.length ? (done.reduce((a, s) => a + s.score, 0) / done.length).toFixed(1) : '-';
+  $('sumTxt').textContent = '已交卷 ' + done.length + ' 人、作答中 ' + (list.length - done.length) + ' 人、過關 ' + done.filter(s => s.pass).length + ' 人、平均 ' + avg + ' 分';
+  $('tbody').innerHTML = list.map(s =>
+    '<tr class="' + (s.rank && s.rank <= 3 ? 'top' + s.rank : '') + '"><td>' + (s.rank || '') + '</td><td>' + esc(s.cls) + '</td><td>' + s.seat + '</td><td>' + esc(s.name) + '</td>' +
+    '<td><b>' + (s.done ? s.score : '') + '</b></td><td>' + (s.done ? s.correct + '/40' : '') + '</td><td>' + (s.done ? (s.pass ? '<span class="pass">過關</span>' : '<span class="fail">未過關</span>') : '') + '</td>' +
+    '<td>' + fmtT(s.time) + '</td><td class="' + (s.switches >= 3 ? 'warn' : '') + '">' + (s.switches || 0) + '</td><td>' + pill(s.status) + '</td><td>' + esc(s.start) + '</td>' +
+    '<td class="wrap2">' + esc(s.wrong) + '</td><td><button class="gray" data-del="' + esc(s.id) + '" data-act="tdel" data-who="' + esc(s.cls + ' 班 ' + s.seat + ' 號 ' + s.name) + '">刪除重考</button></td></tr>'
+  ).join('') || '<tr><td colspan="13" class="note">還沒有學生開考。</td></tr>';
+  $('wTitle').textContent = ct + '・' + GN[cur.g];
+  const ws = DATA.words.filter(w => w.grade === cur.g && w.n >= 3).map(w => Object.assign({ rate: w.wrong / w.n }, w)).sort((a, b) => b.rate - a.rate || b.wrong - a.wrong).slice(0, 40);
+  $('wbody').innerHTML = ws.map(w => '<tr><td><b>' + esc(w.en) + '</b></td><td>' + esc(w.zh) + '</td><td>' + w.n + '</td><td>' + w.wrong + '</td><td><span class="bar" style="width:' + Math.round(w.rate * 80) + 'px"></span> ' + Math.round(w.rate * 100) + '%</td></tr>').join('')
+    || '<tr><td colspan="5" class="note">資料還不夠。</td></tr>';
+}
+$('bCsv').onclick = () => {
+  if (!DATA) return;
+  const cur = soloCur();
+  csv('英語怪物挑戰賽_個人_' + $('fContest').value + '_' + cur.g + '年級' + (cur.cls ? '_' + cur.cls : '') + '.csv',
+    ['場次', '年級', '名次', '班級', '座號', '姓名', '總分', '答對題數', '過關', '用時(秒)', '離開畫面次數', '狀態', '開始時間', '送出時間', '錯誤單字'],
+    cur.list.map(s => [s.contest, s.grade, s.rank || '', s.cls, s.seat, s.name, s.done ? s.score : '', s.done ? s.correct : '', s.done ? (s.pass ? '過關' : '未過關') : '', s.done ? s.time : '', s.switches, s.status, s.start, s.end, s.wrong]));
+};
+
+// ---------- 團體 ----------
+const byNo = (a, b) => a.no - b.no;
+function teamCur() { const g = Number($('gGrade').value); return { g, list: rank(GDATA.list.filter(t => t.grade === g), byNo) }; }
+function renderTeam() {
+  if (!GDATA) return;
+  const cur = teamCur(), list = cur.list, done = list.filter(t => t.done);
+  $('gTitle').textContent = $('gContest').value + '・' + GN[cur.g];
+  $('gSum').textContent = '已交卷 ' + done.length + ' 隊、作答中 ' + (list.length - done.length) + ' 隊';
+  const medal = ['🥇', '🥈', '🥉'];
+  $('gPod').innerHTML = [1, 2, 3].map((r, i) => {
+    const ts = done.filter(t => t.rank === r);
+    return '<div><h3>' + medal[i] + ' 第 ' + r + ' 名</h3>' + (ts.length ? ts.map(t => '<div class="p"><b>第 ' + t.no + ' 組「' + esc(t.team) + '」</b>　' + t.score + ' 分<br><span class="note">' + esc(t.members) + '</span></div>').join('') : '<span class="note">（從缺）</span>') + '</div>';
+  }).join('');
+  $('gBody').innerHTML = list.map(t =>
+    '<tr class="' + (t.rank && t.rank <= 3 ? 'top' + t.rank : '') + '"><td>' + (t.rank || '') + '</td><td>' + t.no + '</td><td>' + esc(t.team) + '</td><td class="wrap2">' + esc(t.members) + '</td>' +
+    '<td><b>' + (t.done ? t.score : '') + '</b></td><td>' + (t.done ? t.correct + '/20' : '') + '</td><td>' + fmtT(t.time) + '</td>' +
+    '<td class="' + (t.switches >= 3 ? 'warn' : '') + '">' + (t.switches || 0) + '</td><td>' + pill(t.status) + '</td><td class="wrap2">' + esc(t.answers) + '</td>' +
+    '<td><button class="gray" data-del="' + esc(t.id) + '" data-act="gdel" data-who="第 ' + t.no + ' 組「' + esc(t.team) + '」">刪除重考</button></td></tr>'
+  ).join('') || '<tr><td colspan="11" class="note">還沒有隊伍開考。</td></tr>';
+}
+$('gCsv').onclick = () => {
+  if (!GDATA) return;
+  const cur = teamCur();
+  csv('英語怪物挑戰賽_團體_' + $('gContest').value + '_' + cur.g + '年級.csv',
+    ['場次', '年級', '名次', '組別序號', '隊名', '隊員', '總分', '答對題數', '用時(秒)', '離開畫面次數', '狀態', '開始時間', '送出時間', '作答內容'],
+    cur.list.map(t => [t.contest, t.grade, t.rank || '', t.no, t.team, t.members, t.done ? t.score : '', t.done ? t.correct : '', t.done ? t.time : '', t.switches, t.status, t.start, t.end, t.answers]));
+};
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]');
+  if (!b) return;
+  if (!confirm('確定刪除「' + b.dataset.who + '」這場的紀錄？\n刪除後可以重新挑戰一次（例如平板故障時使用）。')) return;
+  b.disabled = true;
+  try { await api({ action: b.dataset.act, id: b.dataset.del }); await reload(false); }
+  catch (err) { alert(err.message); b.disabled = false; }
+});
+try { const pw = sessionStorage.getItem('mk_pw'); if (pw) { $('iPw').value = pw; $('bLogin').click(); } } catch (e) {}
+</script>
+</body>
+</html>
