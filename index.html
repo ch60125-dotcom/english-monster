@@ -193,6 +193,15 @@
     .prompt { font-size: 42px; } .row3 { grid-template-columns: 1fr 1fr; } .row3 > div:last-child { grid-column: span 2; }
     .choice .t { font-size: 26px; } .choice .ico { font-size: 48px; }
   }
+  .cloze { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 10px 0 18px; }
+  .cloze .cl, .cloze .cz { width: 58px; height: 72px; border-radius: 14px; font-size: 40px; font-weight: 800; text-align: center; line-height: 72px; box-sizing: border-box; }
+  .cloze .cl { background: #ece6fb; color: #4a3a86; }
+  .cloze .cz { border: 3px dashed #7c4dff; background: #fff; color: #2b1d66; padding: 0; outline: none; text-transform: lowercase; }
+  .cloze .cz:focus { border-style: solid; box-shadow: 0 0 0 4px rgba(124,77,255,.25); }
+  .cloze .cz.filled { border-style: solid; background: #fffbe6; }
+  .cloze .cz:disabled { opacity: .8; }
+  @media (max-width: 700px) { .cloze .cl, .cloze .cz { width: 42px; height: 56px; font-size: 30px; line-height: 56px; } }
+  .stagebar { text-align:center; font-weight:800; color:#fff; background: linear-gradient(90deg,#ff9f1c,#ff6b6b); border-radius: 999px; padding: 6px 14px; margin: 0 auto 8px; width: fit-content; }
   .teacherLink { position: fixed; right: 14px; bottom: 12px; z-index: 5; padding: 8px 14px; border-radius: 999px;
     background: rgba(255,255,255,.22); color: #fff; font-size: 16px; font-weight: 700; text-decoration: none; border: 1px solid rgba(255,255,255,.4); }
   .teacherLink:hover { background: rgba(255,255,255,.38); }
@@ -287,7 +296,7 @@
     </div>
     <div class="card">
       <div class="guide" id="guide" style="display:none"></div>
-      <span class="qtype">看中文，選出英文</span>
+      <span class="qtype" id="qType">看中文，選出英文</span>
       <div id="qBody"></div>
       <div class="fb" id="fb"></div>
     </div>
@@ -398,7 +407,7 @@ document.querySelectorAll('[data-grade]').forEach(b => b.onclick = () => {
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
   const mode = b.dataset.mode;
   if (mode === 'solo') {
-    $('soloTag').textContent = GNAME[S.selGrade] + '・中文選英文 40 題';
+    $('soloTag').textContent = GNAME[S.selGrade] + '・選擇 30 題＋拼字 10 題';
     if (S.mode === 'solo' && S.grade === S.selGrade) { $('iCls').value = S.cls || ''; $('iSeat').value = S.seat || ''; $('iName').value = S.name || ''; }
     else if ($('iCls').value.charAt(0) !== String(S.selGrade)) { $('iCls').value = String(S.selGrade); $('iSeat').value = ''; $('iName').value = ''; }
     $('eSolo').textContent = ''; show('sSolo');
@@ -526,6 +535,8 @@ function renderQ(q, bank, opt) {
   $('guide').style.display = opt.guide ? '' : 'none';
   $('guide').innerHTML = opt.guide || '';
   $('qCount').textContent = '第 ' + opt.no + ' / ' + opt.total + ' 題';
+  $('qType').textContent = q.blanks ? '看中文，拼出英文' : '看中文，選出英文';
+  if (q.blanks) { renderCloze(q, opt); return; }
   $('qBody').innerHTML = '<div class="prompt">' + esc(q.zh) + '</div><div class="opts">' +
     q.opts.map((id, i) => '<button class="opt" data-id="' + id + '"><b>' + 'ABCD'.charAt(i) + '</b><span class="en">' + esc(VK.showEn(bank.words[id])) + '</span></button>').join('') + '</div>';
   document.querySelectorAll('.opt').forEach(b => b.onclick = () => {
@@ -534,8 +545,38 @@ function renderQ(q, bank, opt) {
     opt.onAnswer(Number(b.dataset.id), b);
   });
 }
+// 挖空題：給的字母是灰色格子，空格是輸入框（一格一個字母），填完按「送出」
+function renderCloze(q, opt) {
+  const bl = new Set(q.blanks);
+  $('qBody').innerHTML = '<div class="prompt">' + esc(q.zh) + '</div><div class="cloze">' +
+    q.en.split('').map((ch, i) => bl.has(i)
+      ? '<input class="cz en" maxlength="1" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="缺少的字母">'
+      : '<span class="cl en">' + esc(ch) + '</span>').join('') +
+    '</div><div class="acts"><button class="btn blue" id="bCloze" disabled>送出 ➜</button></div>';
+  const ins = Array.from(document.querySelectorAll('#qBody .cz'));
+  const full = () => ins.every(x => /^[A-Za-z]$/.test(x.value));
+  const submit = () => {
+    if (locked || !full()) return; locked = true;
+    ins.forEach(x => x.disabled = true); $('bCloze').disabled = true;
+    opt.onAnswer(VK.clozeWord(q, ins.map(x => x.value)), $('bCloze'));
+  };
+  ins.forEach((inp, k) => {
+    inp.addEventListener('input', () => {
+      inp.value = inp.value.replace(/[^A-Za-z]/g, '').slice(-1);
+      inp.classList.toggle('filled', !!inp.value);
+      $('bCloze').disabled = !full();
+      if (inp.value && ins[k + 1]) ins[k + 1].focus();
+    });
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); submit(); }
+      else if (e.key === 'Backspace' && !inp.value && ins[k - 1]) { ins[k - 1].focus(); }
+    });
+  });
+  $('bCloze').onclick = submit;
+  setTimeout(() => ins[0] && ins[0].focus(), 60);
+}
 document.addEventListener('keydown', e => {
-  if (!$('sQuiz').classList.contains('on') || $('mask').classList.contains('on')) return;
+  if (!$('sQuiz').classList.contains('on') || $('mask').classList.contains('on') || e.target.tagName === 'INPUT') return;
   const n = Number(e.key);
   if (n >= 1 && n <= 4) { const b = document.querySelectorAll('.opt')[n - 1]; if (b) b.click(); }
 });
@@ -543,9 +584,10 @@ document.addEventListener('keydown', e => {
 // ---------- 說明題（不計分、不計時） ----------
 const DEMO_BANK = VK.parseBank('# demo\ncat|貓\ndog|狗\nbird|鳥\nfish|魚\napple|蘋果\nbanana|香蕉\nmilk|牛奶\ncake|蛋糕\nred|紅色（的）\nblue|藍色（的）\ngreen|綠色（的）\nblack|黑色（的）');
 const DEMO = [
-  { word: 0, en: 'cat', zh: '貓', opts: [1, 0, 3, 2], guide: '<b>說明題 1／3（不計分）</b>：看上面的中文，點選正確的英文。' },
-  { word: 4, en: 'apple', zh: '蘋果', opts: [5, 6, 4, 7], guide: '<b>說明題 2／3（不計分）</b>：答對就能<b>收服</b>這隻怪物，放進你的圖鑑 📖；答錯怪物會逃走 💨。<br>正式比賽時<b>不會告訴你正確答案</b>。' },
-  { word: 8, en: 'red', zh: '紅色（的）', opts: [9, 8, 11, 10], guide: '<b>說明題 3／3（不計分）</b>：每題點一下就會跳到下一題，<b>不能回頭改</b>，要看清楚再點喔！' }
+  { word: 0, en: 'cat', zh: '貓', opts: [1, 0, 3, 2], guide: '<b>說明題 1／4（不計分）</b>：看上面的中文，點選正確的英文。' },
+  { word: 4, en: 'apple', zh: '蘋果', opts: [5, 6, 4, 7], guide: '<b>說明題 2／4（不計分）</b>：答對就能<b>收服</b>這隻怪物，放進你的圖鑑 📖；答錯怪物會逃走 💨。<br>正式比賽時<b>不會告訴你正確答案</b>。' },
+  { word: 8, en: 'red', zh: '紅色（的）', opts: [9, 8, 11, 10], guide: '<b>說明題 3／4（不計分）</b>：每題點一下就會跳到下一題，<b>不能回頭改</b>，要看清楚再點喔！' },
+  { word: 6, en: 'milk', zh: '牛奶', blanks: [1, 3], guide: '<b>說明題 4／4（不計分）</b>：最後 10 題是<b>拼字挑戰</b>：把缺少的字母填進虛線格子，填好按「送出」。' }
 ];
 let demoIdx = 0, demoHits = 0;
 function startTutorial() {
@@ -554,18 +596,18 @@ function startTutorial() {
   $('timer').textContent = '練習'; $('timer').className = 'timer';
   updDex(0, DEMO.length); show('sQuiz'); demoNext();
 }
-const DEMO_MON = [3, 10, 33];
+const DEMO_MON = [3, 10, 33, 21];
 function demoNext() {
   const q = DEMO[demoIdx];
   showMon(DEMO_MON[demoIdx]);
   renderQ(q, DEMO_BANK, {
     guide: q.guide, total: DEMO.length, no: demoIdx + 1,
     onAnswer: (ans, btn) => {
-      const ok = ans === q.word;
+      const ok = q.blanks ? VK.normEn(ans) === VK.normEn(q.en) : ans === q.word;
       if (ok) demoHits++;
       resolveMon(DEMO_MON[demoIdx], ok, 0); updDex(demoHits, DEMO.length);
       btn.classList.remove('picked'); btn.classList.add(ok ? 'right' : 'wrong');
-      document.querySelector('.opt[data-id="' + q.word + '"]').classList.add('right');
+      const rb = document.querySelector('.opt[data-id="' + q.word + '"]'); if (rb) rb.classList.add('right');
       $('fb').className = 'fb ' + (ok ? 'ok' : 'no');
       $('fb').innerHTML = (ok ? '⭕ 答對了！' : '❌ 正確答案是 <span class="en">' + esc(q.en) + '</span>') +
         '<div class="acts"><button class="btn small blue" id="bDemoNext">' + (demoIdx < DEMO.length - 1 ? '下一題說明 ➜' : '看挑戰規則 ➜') + '</button></div>';
@@ -586,10 +628,11 @@ function showRules() {
     '每隊只能交卷 <b>一次</b>，請全隊討論好再交。',
     away
   ] : [
-    '共 <b>40 題</b>，每題 2.5 分，滿分 100 分，<b>80 分（答對 32 題）過關</b>。',
+    '共 <b>40 題</b>（選擇 30 題＋拼字 10 題），每題 2.5 分，滿分 100 分，<b>80 分（答對 32 題）過關</b>。',
     '老師按「開始」後倒數 10 秒，全班一起開始；限時 <b>' + mins + ' 分鐘</b>，時間到會自動交卷。',
     '每題都會出現一隻野生怪物，<b>答對就收服</b>放進圖鑑；收服 32 隻過關，40 隻全收集就是滿分！越後面的怪物越稀有喔 ✨',
-    '每題點一下就跳到下一題，<b>不能回頭修改</b>。',
+    '<b>第 1～30 題</b>：看中文，點選正確的英文；<b>第 31～40 題</b>：拼字挑戰，把缺少的字母填進格子，再按「送出」。',
+    '每題答完就跳到下一題，<b>不能回頭修改</b>。',
     '每個人只能挑戰 <b>一次</b>。',
     away
   ];
@@ -692,7 +735,7 @@ function startSolo() {
   BANK = VK.parseBank(window.WORD_BANK[S.grade]);
   // 每位學生各自抽 40 題（同年級同一份題庫），先考的班級傳題目也沒用
   const seed = S.contest + '|' + S.cls + '|' + S.seat;
-  QS = VK.makeQuiz(BANK, { contestSeed: seed, studentSeed: seed, plan: ST1.plan, points: ST1.points });
+  QS = VK.makeQuiz(BANK, { contestSeed: seed, studentSeed: seed, plan: ST1.plan, points: ST1.points, cloze: ST1.cloze });
   IDX = S.answers.length;
   $('whoQuiz').textContent = whoText();
   updDex(soloCorrect(), QS.length);
@@ -700,17 +743,19 @@ function startSolo() {
   show('sQuiz');
   if (IDX >= QS.length) finish('done'); else soloNext();
 }
-function soloCorrect() { let n = 0; S.answers.forEach((a, i) => { if (QS[i] && a === QS[i].word) n++; }); return n; }
+const qOk = i => QS[i] && VK.isRight(BANK, QS[i], S.answers[i]);
+function soloCorrect() { let n = 0; S.answers.forEach((a, i) => { if (qOk(i)) n++; }); return n; }
 function soloNext() {
   const q = QS[IDX], mi = IDX;
   showMon(mi);
   renderQ(q, BANK, {
     total: QS.length, no: IDX + 1,
+    guide: !q.blanks ? '' : (IDX === 0 || !QS[IDX - 1].blanks) ? '<div class="stagebar">🔤 第二階段：拼字挑戰！</div>看中文，把缺少的字母填進虛線格子，再按「送出」。' : '🔤 拼字挑戰：填入缺少的字母，按「送出」。',
     onAnswer: (ans) => {
       if (MODE !== 'quiz') return;
       S.answers.push(ans); save();
-      const ok = ans === q.word, n = soloCorrect();
-      resolveMon(mi, ok, ok ? streak(S.answers, i => QS[i] && S.answers[i] === QS[i].word) : 0);
+      const ok = VK.isRight(BANK, q, ans), n = soloCorrect();
+      resolveMon(mi, ok, ok ? streak(S.answers, qOk) : 0);
       updDex(n, QS.length);
       IDX++;
       setTimeout(() => { if (MODE !== 'quiz') return; IDX >= QS.length ? finish('done') : soloNext(); }, ok ? 600 : 450);
@@ -772,7 +817,7 @@ function finish(why) {
     S.pending = Object.assign({ action: 'gsubmit', contest: S.contest, token: S.token, answers: S.answers, switches: S.switches || 0, time: used, status: why }, ident());
   } else {
     let correct = 0;
-    const items = QS.map((q, i) => { const ok = S.answers[i] === q.word; if (ok) correct++; return [q.en, q.zh, ok ? 1 : 0]; });
+    const items = QS.map((q, i) => { const ok = VK.isRight(BANK, q, S.answers[i]); if (ok) correct++; return [q.en, q.zh, ok ? 1 : 0]; });
     S.result = { score: correct * ST1.points.c2e, correct, time: used, why };
     S.pending = Object.assign({ action: 'submit', contest: S.contest, token: S.token, items, switches: S.switches || 0, time: used, status: why }, ident());
   }
@@ -794,8 +839,9 @@ function showResult() {
   $('rCorrectLbl').textContent = team ? '答對題數' : '收服怪物';
   let got = [];
   if (!team) {
-    if (!QS.length && S.grade) { const sd = S.contest + '|' + S.cls + '|' + S.seat; QS = VK.makeQuiz(VK.parseBank(window.WORD_BANK[S.grade]), { contestSeed: sd, studentSeed: sd, plan: ST1.plan, points: ST1.points }); }
-    (S.answers || []).forEach((a, i) => { if (QS[i] && a === QS[i].word) got.push(i); });
+    if (!QS.length && S.grade) { const sd = S.contest + '|' + S.cls + '|' + S.seat; QS = VK.makeQuiz(VK.parseBank(window.WORD_BANK[S.grade]), { contestSeed: sd, studentSeed: sd, plan: ST1.plan, points: ST1.points, cloze: ST1.cloze }); }
+    if (!BANK && S.grade) BANK = VK.parseBank(window.WORD_BANK[S.grade]);
+    (S.answers || []).forEach((a, i) => { if (qOk(i)) got.push(i); });
   }
   $('dexWrap').innerHTML = team ? '' : dexHtml(got);
   show('sResult');

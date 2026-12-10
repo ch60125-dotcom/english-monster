@@ -6,8 +6,8 @@
   const PLAN_LISTEN = { c2e: 8, e2c: 6, listen: 6, spell: 10 };   // 20×3 + 10×4 = 100 分
   const PLAN_NOLISTEN = { c2e: 11, e2c: 9, listen: 0, spell: 10 };
   const ORDER = ['c2e', 'e2c', 'listen', 'spell'];   // 由易到難
-  // 英語怪物挑戰賽 第一關：中文選英文 40 題，每題 2.5 分，80 分過關
-  const STAGE1 = { plan: { c2e: 40 }, points: { c2e: 2.5 }, total: 40, pass: 80 };
+  // 英語怪物挑戰賽 第一關：前 30 題中文選英文、後 10 題挖空填字母，每題 2.5 分，80 分過關
+  const STAGE1 = { plan: { c2e: 30, spell: 10 }, points: { c2e: 2.5, spell: 2.5 }, total: 40, pass: 80, cloze: true };
 
   // ---------- 亂數（同一個種子一定出同樣的結果） ----------
   function hash(str) {
@@ -114,10 +114,12 @@
     };
     const blocks = {};
     // 拼字題先挑（可拼的字比較少）
+    // 挖空題只出單一個字、3～10 個字母（片語、太長的字不出）
+    const spellOk = opt.cloze ? function (x) { return x.spell && /^[A-Za-z]{3,10}$/.test(x.en); } : function (x) { return x.spell; };
     ['spell', 'c2e', 'e2c', 'listen'].forEach(function (type) {
       blocks[type] = [];
       for (let i = 0; i < (plan[type] || 0); i++) {
-        const w = take(type === 'spell' ? function (x) { return x.spell; } : null);
+        const w = take(type === 'spell' ? spellOk : null);
         if (!w) break;
         blocks[type].push(w);
       }
@@ -132,6 +134,7 @@
       });
       shuffle(items, rs).forEach(function (q) {
         if (q.opts) q.opts = shuffle(q.opts, rs);
+        if (q.type === 'spell' && opt.cloze) q.blanks = clozeBlanks(q.en, rs);
         qs.push(q);
       });
     });
@@ -151,7 +154,22 @@
     }).join('　　');
   }
 
+  // 挖空：第一個字母一定給；3～4 個字母挖 1 格、5～7 個挖 2 格、8 個以上挖 3 格
+  function clozeBlanks(en, r) {
+    const n = en.length, k = n <= 4 ? 1 : n <= 7 ? 2 : 3;
+    const idx = [];
+    for (let i = 1; i < n; i++) idx.push(i);
+    return shuffle(idx, r).slice(0, k).sort(function (a, b) { return a - b; });
+  }
+  // 把學生填的字母放回空格，組成完整的字
+  function clozeWord(q, letters) {
+    const a = q.en.split('');
+    q.blanks.forEach(function (p, i) { a[p] = String((letters || [])[i] || ''); });
+    return a.join('');
+  }
+
   function checkSpell(bank, q, input) {
+    if (q.blanks) return normEn(input) === normEn(q.en);   // 挖空題：一定要是這個字
     const x = normEn(input);
     if (!x) return false;
     const w = bank.words[q.word];
@@ -170,7 +188,7 @@
     POINTS: POINTS, STAGE1: STAGE1, PLAN_LISTEN: PLAN_LISTEN, PLAN_NOLISTEN: PLAN_NOLISTEN,
     hash: hash, rng: rng, shuffle: shuffle, normEn: normEn, normZh: normZh, similarZh: similarZh,
     parseBank: parseBank, showEn: showEn, conflicts: conflicts, makeQuiz: makeQuiz,
-    spellHint: spellHint, checkSpell: checkSpell, isRight: isRight
+    spellHint: spellHint, checkSpell: checkSpell, isRight: isRight, clozeBlanks: clozeBlanks, clozeWord: clozeWord
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VK = api;
