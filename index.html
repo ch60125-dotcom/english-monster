@@ -171,6 +171,20 @@
   .mons { display:flex; justify-content:center; gap: 6px; letter-spacing: 0; }
   .mons span { display:block; }
   .choice .ico .mon-svg { display:inline-block; }
+  .waitbox { text-align:center; background: linear-gradient(180deg, #f3eeff, #fff); border: 3px dashed #c9b8ff; border-radius: 20px; padding: 18px 14px; margin-top: 16px; }
+  .waitbox .hg { font-size: 46px; animation: hg 2s ease-in-out infinite; }
+  @keyframes hg { 0%, 40% { transform: rotate(0); } 50%, 90% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }
+  .waitbox b { display:block; font-size: 24px; color: #5b3fd1; margin: 6px 0; }
+  .waitbox .who { margin-bottom: 6px; }
+  .cd { position: fixed; inset: 0; z-index: 20; display:none; align-items:center; justify-content:center; background: radial-gradient(circle at 50% 40%, rgba(124,77,255,.92), rgba(30,16,70,.97)); }
+  .cd.on { display:flex; }
+  .cdin { text-align:center; color:#fff; }
+  .cdt { font-size: 30px; font-weight: bold; letter-spacing: 2px; }
+  .cdn { font-size: 200px; font-weight: 900; line-height: 1.1; color: #ffd84d; text-shadow: 0 8px 0 #b8860b, 0 0 40px rgba(255,216,77,.6); }
+  .cdn.tick { animation: cdpop .5s ease; }
+  @keyframes cdpop { 0% { transform: scale(1.5); opacity: .3; } 100% { transform: scale(1); opacity: 1; } }
+  .cdm { display:flex; justify-content:center; gap: 8px; margin-top: 10px; }
+  .cdm span { animation: bob 1.2s ease-in-out infinite; }
   #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 8; }
   .card.result { background: linear-gradient(180deg, #fffdf7, #fff6dc); }
   .sheet .q span { background: #efe7ff; border-radius: 10px; text-align:center; padding: 6px 0; }
@@ -244,18 +258,6 @@
     </div>
   </section>
 
-  <!-- 解鎖（共用） -->
-  <section class="screen" id="sUnlock">
-    <h1>🔒 等老師解鎖</h1>
-    <div class="card center">
-      <div class="who" id="whoUnlock"></div>
-      <p class="note">請確認上面的資料正確，再請老師輸入解鎖碼。</p>
-      <input id="iCode" type="password" maxlength="12" placeholder="解鎖碼（老師輸入）" autocomplete="off" style="max-width:340px;text-align:center">
-      <div class="err" id="eUnlock"></div>
-      <div class="acts"><button class="btn gray small" id="bBack">← 改資料</button><button class="btn" id="bUnlock">解鎖</button></div>
-    </div>
-  </section>
-
   <!-- 個人：說明題／正式題 -->
   <section class="screen" id="sQuiz">
     <div class="bar">
@@ -291,8 +293,13 @@
     <h1 id="rulesTitle">📋 挑戰規則</h1>
     <div class="card">
       <ul class="rules" id="rulesList"></ul>
+      <div class="waitbox" id="waitBox">
+        <div class="who" id="whoWait"></div>
+        <div class="hg">⏳</div>
+        <b id="waitTxt">等待老師按「開始」…</b>
+        <div class="note">老師按下開始後會倒數 10 秒，大家一起開始。<br>請把平板放好，<b>不要離開這個畫面</b>。</div>
+      </div>
       <div class="err" id="eStart"></div>
-      <div class="center mt"><button class="btn purple" id="bStart">開始挑戰！</button></div>
     </div>
   </section>
 
@@ -332,6 +339,7 @@
 </div>
 
 <canvas id="confetti"></canvas>
+<div class="cd" id="cd"><div class="cdin"><div class="cdt" id="cdT">準備好了嗎？</div><div class="cdn" id="cdNum">10</div><div class="cdm" id="cdMons"></div></div></div>
 <div class="mask" id="mask"><div class="card"><h2>⚠️ 請不要離開比賽畫面</h2><p id="maskTxt" class="note" style="font-size:19px"></p><button class="btn" id="bMask">我知道了，繼續作答</button></div></div>
 
 <script src="words.js"></script>
@@ -372,7 +380,7 @@ function ident() {
   return isTeam() ? { grade: S.grade, no: S.no, team: S.team, members: S.members } : { grade: S.grade, cls: S.cls, seat: S.seat, name: S.name };
 }
 function whoText() {
-  return isTeam() ? GNAME[S.grade] + ' 第 ' + S.no + ' 組「' + S.team + '」' : S.cls + ' 班 ' + S.seat + ' 號　' + S.name;
+  return (isTeam() ? GNAME[S.grade] + ' 第 ' + S.no + ' 組「' + S.team + '」' : S.cls + ' 班 ' + S.seat + ' 號　' + S.name) + (S.test ? '（🧪 測試）' : '');
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) show(b.dataset.go); });
 
@@ -396,12 +404,23 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
   }
 });
 
-// ---------- 登入 ----------
-function goUnlock() {
+// ---------- 登入（不用解鎖碼：登入後等老師按開始） ----------
+async function goOpen() {
   save();
-  $('whoUnlock').textContent = GNAME[S.grade] + '｜' + (isTeam() ? '團體挑戰賽' : '個人挑戰賽') + '｜' + whoText();
-  $('iCode').value = ''; $('eUnlock').textContent = '';
-  show('sUnlock'); setTimeout(() => $('iCode').focus(), 50);
+  const btn = isTeam() ? $('bTeam') : $('bSolo'), err = isTeam() ? $('eTeam') : $('eSolo');
+  btn.disabled = true; err.textContent = '';
+  try {
+    const r = await api(Object.assign({ action: isTeam() ? 'gopen' : 'open' }, ident()));
+    S.cfg = r.cfg;
+    if (S.contest !== r.cfg.contest || !r.resume) { S.answers = []; S.switches = 0; S.done = false; S.result = null; S.pending = null; S.token = null; S.goAt = 0; }
+    if (S.contest !== r.cfg.contest) S.tutDone = false;
+    S.contest = r.cfg.contest; S.test = !!r.test;
+    save();
+    if (r.resume) startGame();
+    else if (isTeam() || S.tutDone) showRules();
+    else startTutorial();
+  } catch (e) { err.textContent = e.message; }
+  btn.disabled = false;
 }
 $('bSolo').onclick = () => {
   const g = S.selGrade, cls = $('iCls').value.trim(), seat = parseInt($('iSeat').value.trim(), 10), name = $('iName').value.trim().replace(/\s+/g, '');
@@ -411,7 +430,7 @@ $('bSolo').onclick = () => {
   if (!(seat >= 1 && seat <= 40)) return err('座號請輸入 1～40');
   if (!name) return err('請輸入姓名');
   if (!(S.mode === 'solo' && S.cls === cls && S.seat === seat && S.name === name)) S = { selGrade: g, mode: 'solo', grade: g, cls, seat, name };
-  goUnlock();
+  goOpen();
 };
 $('bTeam').onclick = () => {
   const g = S.selGrade, no = parseInt($('iNo').value.trim(), 10), team = $('iTeam').value.trim();
@@ -422,27 +441,7 @@ $('bTeam').onclick = () => {
   if (!members.length) return err('請至少輸入一位隊員姓名');
   if (!(S.mode === 'team' && S.grade === g && S.no === no && S.team === team)) S = { selGrade: g, mode: 'team', grade: g, no, team, members };
   S.members = members;
-  goUnlock();
-};
-$('bBack').onclick = () => show(isTeam() ? 'sTeam' : 'sSolo');
-$('iCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('bUnlock').click(); });
-
-// ---------- 解鎖 ----------
-let CODE = '';
-$('bUnlock').onclick = async () => {
-  const code = $('iCode').value.trim();
-  if (!code) return $('eUnlock').textContent = '請老師輸入解鎖碼';
-  $('bUnlock').disabled = true; $('eUnlock').textContent = '';
-  try {
-    const r = await api(Object.assign({ action: isTeam() ? 'gopen' : 'open', code }, ident()));
-    CODE = code; S.cfg = r.cfg;
-    if (S.contest !== r.cfg.contest || !r.resume) { S.contest = r.cfg.contest; S.answers = []; S.switches = 0; S.done = false; S.result = null; S.pending = null; }
-    save();
-    if (r.resume) startGame();
-    else if (isTeam()) showRules();
-    else startTutorial();
-  } catch (e) { $('eUnlock').textContent = e.message; }
-  $('bUnlock').disabled = false;
+  goOpen();
 };
 
 // ---------- 怪物圖鑑 ----------
@@ -578,12 +577,12 @@ function showRules() {
     '共 <b>' + c.n + ' 題</b>，每題 ' + c.pts + ' 分，滿分 100 分。',
     '老師會用大螢幕播放題目：聽單字，或聽句子回答問題，把<b>英文拼出來</b>。',
     '每題寫在同一個題號的格子裡，交卷前都可以修改。',
-    '限時 <b>' + mins + ' 分鐘</b>（從按「開始挑戰」起算），時間到會自動交卷。',
+    '老師按「開始」後倒數 10 秒，所有隊伍一起開始；限時 <b>' + mins + ' 分鐘</b>，時間到會自動交卷。',
     '每隊只能交卷 <b>一次</b>，請全隊討論好再交。',
     away
   ] : [
     '共 <b>40 題</b>，每題 2.5 分，滿分 100 分，<b>80 分（答對 32 題）過關</b>。',
-    '限時 <b>' + mins + ' 分鐘</b>，時間到會自動交卷。',
+    '老師按「開始」後倒數 10 秒，全班一起開始；限時 <b>' + mins + ' 分鐘</b>，時間到會自動交卷。',
     '每題都會出現一隻野生怪物，<b>答對就收服</b>放進圖鑑；收服 32 隻過關，40 隻全收集就是滿分！越後面的怪物越稀有喔 ✨',
     '每題點一下就跳到下一題，<b>不能回頭修改</b>。',
     '每個人只能挑戰 <b>一次</b>。',
@@ -592,24 +591,87 @@ function showRules() {
   $('rulesTitle').textContent = isTeam() ? '🛡️ 團體挑戰賽規則' : '📖 個人挑戰賽規則';
   $('rulesList').innerHTML = items.map(s => '<li>' + s + '</li>').join('');
   $('eStart').textContent = '';
+  $('whoWait').textContent = whoText();
+  $('waitTxt').textContent = S.test ? '🧪 測試帳號：馬上自動開始' : '等待老師按「開始」…';
+  S.tutDone = true; save();
   show('sRules');
+  MODE = 'wait';
+  clearTimeout(waitT); pollWait();
 }
-$('bStart').onclick = () => startGame();
 
-// ---------- 開始（個人／團體共用：開始計時） ----------
-let T0 = 0, LIMIT = 600, tick = null, left = false;
-async function startGame() {
-  $('bStart').disabled = true; $('eStart').textContent = '';
-  let r;
-  try { r = await api(Object.assign({ action: isTeam() ? 'gstart' : 'start', code: CODE }, ident())); }
-  catch (e) { $('bStart').disabled = false; if ($('sRules').classList.contains('on')) $('eStart').textContent = e.message; else { show('sUnlock'); $('eUnlock').textContent = e.message; } return; }
-  $('bStart').disabled = false;
-  S.cfg = r.cfg; S.token = r.token; S.answers = S.answers || []; S.switches = S.switches || 0; save();
-  LIMIT = r.cfg.limit; T0 = Date.now() - r.used * 1000;
+// ---------- 等老師按開始 → 倒數 10 秒 → 一起開始 ----------
+let OFFSET = 0, GO = 0, waitT = null, cdT = null;
+const SYNC_MS = 60000;                                   // 老師按開始後 1 分鐘內進來的，都從同一個時間起算
+const srvNow = () => Date.now() + OFFSET;
+async function pollWait() {
+  if (MODE !== 'wait') return;
+  const t0 = Date.now();
+  try {
+    const r = await api(Object.assign({ action: 'wait' }, ident()));
+    if (MODE !== 'wait') return;
+    OFFSET = r.now - (t0 + Date.now()) / 2;              // 對時：平板時鐘和伺服器差多少
+    $('eStart').textContent = '';
+    if (S.test && r.open) { GO = r.now + 10000; beginCountdown(); return; }   // 測試帳號：不用等老師，自己倒數開始
+    if (r.go) { GO = r.go; beginCountdown(); return; }
+    $('waitTxt').textContent = r.open ? '等待老師按「開始」…' : '比賽還沒開放，請等老師開放。';
+  } catch (e) { if (MODE === 'wait') $('eStart').textContent = e.message; }
+  waitT = setTimeout(pollWait, 2500 + Math.random() * 1500);   // 錯開時間，不要 30 台同時問
+}
+function beginCountdown() {
+  MODE = 'count';
+  if (srvNow() - GO > SYNC_MS) { startGame(); return; }  // 遲到很久：自己的時間從現在開始算
+  $('cdMons').innerHTML = [5, 1, 39, 2, 18].map((i, k) => '<span style="animation-delay:' + k * .15 + 's">' + MON.svg(i, { size: 64, uid: 'c' }) + '</span>').join('');
+  $('cd').classList.add('on');
+  let last = null;
+  clearInterval(cdT);
+  const step = () => {
+    const ms = GO - srvNow();
+    if (ms <= 0) { clearInterval(cdT); $('cdT').textContent = '開始！'; $('cdNum').textContent = 'GO'; setTimeout(() => $('cd').classList.remove('on'), 400); startSynced(); return; }
+    const n = Math.ceil(ms / 1000);
+    if (n !== last) { last = n; const el = $('cdNum'); el.textContent = n; el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); $('cdT').textContent = n <= 3 ? '要開始囉！' : '準備好了嗎？'; }
+  };
+  step(); cdT = setInterval(step, 100);
+}
+// 倒數結束：畫面馬上開始、計時從老師的開始時間起算；向伺服器登記在背景做（30 台同時送會排隊）
+function startSynced() {
+  S.answers = S.answers || []; S.switches = S.switches || 0; S.goAt = GO; S.token = null; save();
+  LIMIT = S.cfg.limit; T0 = GO - OFFSET;
+  beginQuiz();
+  setTimeout(() => ensureStart(0), Math.random() * 2500);
+}
+async function ensureStart(n) {
+  if (S.token || MODE === 'idle') return;
+  try {
+    const r = await api(Object.assign({ action: isTeam() ? 'gstart' : 'start' }, ident()));
+    S.token = r.token; S.cfg = r.cfg;
+    if (S.pending && !S.pending.token) S.pending.token = r.token;
+    save();
+  } catch (e) {
+    if (/已經交卷/.test(e.message)) return;
+    if (n < 12) setTimeout(() => ensureStart(n + 1), 2000 + Math.random() * 2000);
+  }
+}
+function beginQuiz() {
   MODE = 'quiz';
   clearInterval(tick); tick = setInterval(updTimer, 250);
   if (isTeam()) startSheet(); else startSolo();
   updTimer();
+}
+
+// ---------- 開始（重新整理回來、或遲到的人：先問伺服器用掉幾秒） ----------
+let T0 = 0, LIMIT = 600, tick = null, left = false;
+async function startGame() {
+  $('eStart').textContent = '';
+  let r;
+  try { r = await api(Object.assign({ action: isTeam() ? 'gstart' : 'start' }, ident())); }
+  catch (e) {
+    if ($('sRules').classList.contains('on')) { $('eStart').textContent = e.message; MODE = 'wait'; clearTimeout(waitT); waitT = setTimeout(pollWait, 3000); }
+    else { show(isTeam() ? 'sTeam' : 'sSolo'); (isTeam() ? $('eTeam') : $('eSolo')).textContent = e.message; }
+    return;
+  }
+  S.cfg = r.cfg; S.token = r.token; S.answers = S.answers || []; S.switches = S.switches || 0; save();
+  LIMIT = r.cfg.limit; T0 = Date.now() - r.used * 1000;
+  beginQuiz();
 }
 function remain() { return LIMIT - (Date.now() - T0) / 1000; }
 function updTimer() {
@@ -674,7 +736,7 @@ $('bSheetDone').onclick = () => {
 };
 
 // ---------- 離開畫面偵測 ----------
-// 回到畫面時才計一次（重新整理、當機重開不算；那種情況要老師輸入解鎖碼才回得來）
+// 回到畫面時才計一次（重新整理、當機重開不算）
 function onLeave() {
   if (MODE !== 'quiz' || left) return;
   left = true;
@@ -741,6 +803,10 @@ async function send() {
   sending = true; clearTimeout(retryT);
   $('rSend').innerHTML = '成績送出中…'; $('eSend').textContent = ''; $('bResend').style.display = 'none';
   try {
+    if (!S.pending.token) {   // 開始時的登記還沒成功（例如網路慢）：先補登記拿交卷碼
+      const st = await api(Object.assign({ action: isTeam() ? 'gstart' : 'start' }, ident()));
+      S.token = S.pending.token = st.token; save();
+    }
     const r = await api(S.pending);
     S.pending = null;
     if (isTeam()) { S.result.score = r.score; S.result.correct = r.correct; showResult(); }

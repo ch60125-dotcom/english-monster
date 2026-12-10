@@ -43,6 +43,15 @@
   .bar { display:inline-block; height: 10px; background: var(--red); border-radius: 5px; vertical-align: middle; }
   .hide { display:none; }
   .note { color: var(--sub); font-size: 14px; }
+  .card.go { border: 3px solid #c9b8ff; }
+  .card.test { background: #fbfaf3; border: 2px dashed #e0d6a8; }
+  .gostat { margin-top: 12px; font-size: 18px; font-weight: bold; }
+  .gostat .big { font-size: 34px; color: var(--purple); }
+  .seats { display:flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .seat { min-width: 92px; padding: 6px 10px; border-radius: 10px; font-size: 15px; background:#f1edf7; color:#7a6c93; }
+  .seat b { margin-right: 4px; }
+  .seat.wait { background:#e3f0ff; color:#1d5fb8; } .seat.test { background:#fff0d6; color:#a35f00; } .seat.done { background:#e3f7ec; color:#16804c; }
+  .gobtn { font-size: 22px; padding: 12px 28px; background: var(--green); color:#fff; box-shadow: 0 4px 0 #16804c; }
 </style>
 </head>
 <body>
@@ -56,10 +65,27 @@
   </div>
 
   <div id="main" class="hide">
+    <div class="card go">
+      <h2>▶ 開始比賽</h2>
+      <div class="row">
+        <select id="goKind"><option value="solo">個人挑戰賽（選班級）</option><option value="team">團體挑戰賽（選年級）</option></select>
+        <input id="goCls" maxlength="3" inputmode="numeric" placeholder="班級，例如 403" style="width:170px">
+        <select id="goGrade" class="hide"><option value="4">四年級</option><option value="5">五年級</option><option value="6">六年級</option></select>
+        <button class="gray" id="goLook">查看等待名單</button>
+      </div>
+      <div class="gostat" id="goStat">輸入班級後按「查看等待名單」。學生登入、做完說明題後會出現在下面。</div>
+      <div class="seats" id="goSeats"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="gobtn" id="goBtn" disabled>▶ 開始（倒數 10 秒）</button>
+        <button class="gray" id="goCancel" disabled>取消開始</button>
+        <span class="note">按下後，這一班（團體賽是這個年級）所有在等待的平板會一起倒數 10 秒、同時開始。晚到的學生登入後會直接開始，自己的時間從那時起算。</span>
+      </div>
+      <div class="msg" id="goMsg"></div>
+    </div>
+
     <div class="card">
       <h2>⚙️ 比賽設定</h2>
       <div class="grid">
-        <div><label>解鎖碼（開考時老師輸入，個人／團體共用）</label><input id="cCode" maxlength="12"></div>
         <div><label>開放比賽</label><select id="cOpen"><option value="1">是：可以開考</option><option value="0">否：暫停開考</option></select></div>
         <div><label>切換視窗幾次自動交卷（0＝只記錄）</label><input id="cAuto" type="number" min="0" max="99"></div>
         <div class="sub">⚔️ 個人挑戰賽</div>
@@ -67,7 +93,7 @@
         <div><label>限時（分鐘）</label><input id="cLimit" type="number" min="1" max="30"></div>
         <div class="sub">🛡️ 團體挑戰賽（終極關卡）</div>
         <div><label>場次名稱</label><input id="cTContest" maxlength="20"></div>
-        <div><label>限時（分鐘，從各隊按開始起算）</label><input id="cTLimit" type="number" min="1" max="60"></div>
+        <div><label>限時（分鐘）</label><input id="cTLimit" type="number" min="1" max="60"></div>
       </div>
       <div class="row" style="margin-top:12px"><button id="bSave">儲存設定</button><span class="note">場次名稱換掉就是新的比賽，每個人／每隊可以再考一次，舊成績會保留。正式比賽期間請不要改。團體題目請到試算表的「團體題目」工作表修改。</span></div>
       <div class="msg" id="mSave"></div>
@@ -113,6 +139,11 @@
           <table><thead><tr><th>單字</th><th>中文</th><th>被考次數</th><th>答錯次數</th><th>錯誤率</th></tr></thead><tbody id="wbody"></tbody></table>
         </div>
       </div>
+      <div class="card test">
+        <h2>🧪 測試紀錄（班級 400／500／600，不算正式成績）</h2>
+        <div class="note">測試帳號給老師試玩：不用等老師按開始，進去就自動倒數開始；同一個座號可以一直重考（會蓋掉舊紀錄），也不算進排行、MVP、過關統計和錯字統計。</div>
+        <div class="scroll" style="max-height:300px"><table><thead><tr><th>班級</th><th>座號</th><th>姓名</th><th>總分</th><th>答對</th><th>用時</th><th>狀態</th><th>開始</th></tr></thead><tbody id="testBody"></tbody></table></div>
+      </div>
     </div>
 
     <!-- 團體 -->
@@ -140,6 +171,11 @@
             <tbody id="gBody"></tbody>
           </table>
         </div>
+      </div>
+      <div class="card test">
+        <h2>🧪 測試紀錄（第 99 組，不算正式成績）</h2>
+        <div class="note">各年級第 99 組是測試用：自動開始、可以重考、不算進前三名。</div>
+        <div class="scroll" style="max-height:300px"><table><thead><tr><th>年級</th><th>隊名</th><th>總分</th><th>答對</th><th>用時</th><th>狀態</th><th>作答內容</th></tr></thead><tbody id="gTestBody"></tbody></table></div>
       </div>
     </div>
   </div>
@@ -196,11 +232,11 @@ $('bLogin').onclick = async () => {
 };
 function fillCfg(c) {
   CFG = c;
-  $('cCode').value = c.code; $('cOpen').value = c.open ? '1' : '0'; $('cAuto').value = c.autoSubmit;
+  $('cOpen').value = c.open ? '1' : '0'; $('cAuto').value = c.autoSubmit;
   $('cContest').value = c.contest; $('cLimit').value = c.limit; $('cTContest').value = c.tContest; $('cTLimit').value = c.tLimit;
 }
 $('bSave').onclick = async () => {
-  const cfg = { code: $('cCode').value.trim(), open: $('cOpen').value === '1', autoSubmit: Number($('cAuto').value), contest: $('cContest').value.trim(), limit: Number($('cLimit').value), tContest: $('cTContest').value.trim(), tLimit: Number($('cTLimit').value) };
+  const cfg = { open: $('cOpen').value === '1', autoSubmit: Number($('cAuto').value), contest: $('cContest').value.trim(), limit: Number($('cLimit').value), tContest: $('cTContest').value.trim(), tLimit: Number($('cTLimit').value) };
   const changed = [];
   if (CFG && cfg.contest !== CFG.contest) changed.push('個人場次改成「' + cfg.contest + '」');
   if (CFG && cfg.tContest !== CFG.tContest) changed.push('團體場次改成「' + cfg.tContest + '」');
@@ -210,6 +246,65 @@ $('bSave').onclick = async () => {
   catch (e) { msg('mSave', e.message); }
   $('bSave').disabled = false;
 };
+// ---------- 開始比賽（同步倒數） ----------
+let goT = null, GOAT = 0, GOOFF = 0, GOLIM = 600, GOROOM = null;
+function goRoom() {
+  const kind = $('goKind').value;
+  if (kind === 'team') return { kind, grade: Number($('goGrade').value), label: GNAME[$('goGrade').value] + '團體賽', n: 0 };
+  const cls = $('goCls').value.trim();
+  if (!/^[4-6]\d{2}$/.test(cls)) throw new Error('請輸入 3 位數班級，例如 403');
+  return { kind, cls, label: cls + ' 班', n: 0 };
+}
+const GNAME = { 4: '四年級', 5: '五年級', 6: '六年級' };
+$('goKind').onchange = () => { const t = $('goKind').value === 'team'; $('goCls').classList.toggle('hide', t); $('goGrade').classList.toggle('hide', !t); stopGoWatch(); };
+$('goCls').addEventListener('keydown', e => { if (e.key === 'Enter') $('goLook').click(); });
+$('goCls').oninput = $('goGrade').onchange = stopGoWatch;
+function stopGoWatch() { clearTimeout(goT); GOROOM = null; $('goBtn').disabled = $('goCancel').disabled = true; $('goSeats').innerHTML = ''; $('goStat').textContent = '按「查看等待名單」。'; msg('goMsg', ''); }
+$('goLook').onclick = () => { try { GOROOM = goRoom(); msg('goMsg', ''); goPoll(); } catch (e) { msg('goMsg', e.message); } };
+async function goPoll() {
+  clearTimeout(goT);
+  if (!GOROOM) return;
+  const room = GOROOM, t0 = Date.now();
+  try {
+    const r = await api(Object.assign({ action: 'tready' }, room));
+    if (room !== GOROOM) return;
+    GOOFF = r.now - (t0 + Date.now()) / 2; GOAT = r.go; GOLIM = r.limit;
+    const cnt = { wait: 0, test: 0, done: 0 };
+    r.list.forEach(x => cnt[x.state]++);
+    const word = room.kind === 'team' ? '組' : '號';
+    $('goSeats').innerHTML = r.list.length ? r.list.map(x => '<span class="seat ' + x.state + '"><b>' + x.no + ' ' + word + '</b>' + esc(x.name) + '</span>').join('')
+      : '<span class="note">還沒有人在等待。</span>';
+    room.cnt = cnt;
+    $('goBtn').disabled = !!GOAT; $('goCancel').disabled = !GOAT;
+    goDraw();
+  } catch (e) { msg('goMsg', e.message); }
+  goT = setTimeout(goPoll, 3000);
+}
+function goDraw() {
+  if (!GOROOM) return;
+  const c = GOROOM.cnt || { wait: 0, test: 0, done: 0 }, now = Date.now() + GOOFF;
+  const head = GOROOM.label + '：🔵 等待 ' + c.wait + '　🟠 作答中 ' + c.test + '　🟢 已交卷 ' + c.done;
+  let st = '';
+  if (!GOAT) st = '尚未開始';
+  else if (now < GOAT) st = '倒數 <span class="big">' + Math.ceil((GOAT - now) / 1000) + '</span> 秒';
+  else { const left = Math.max(0, Math.ceil(GOLIM - (now - GOAT) / 1000)); st = '已開始，剩 <span class="big">' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + '</span>'; }
+  $('goStat').innerHTML = esc(head) + '<br>' + st;
+}
+setInterval(goDraw, 250);
+$('goBtn').onclick = async () => {
+  if (!GOROOM) return;
+  const c = GOROOM.cnt || { wait: 0 };
+  if (!confirm(GOROOM.label + '目前有 ' + c.wait + ' ' + (GOROOM.kind === 'team' ? '隊' : '人') + '在等待。\n按「確定」後倒數 10 秒，一起開始。')) return;
+  $('goBtn').disabled = true;
+  try { const r = await api(Object.assign({ action: 'tgo' }, GOROOM)); GOAT = r.go; GOOFF = r.now - Date.now(); msg('goMsg', '✅ 已按開始，倒數中…', true); $('goCancel').disabled = false; goDraw(); }
+  catch (e) { msg('goMsg', e.message); $('goBtn').disabled = false; }
+};
+$('goCancel').onclick = async () => {
+  if (!GOROOM || !confirm('取消這次開始？\n已經開始作答的學生不受影響；還在等待的學生會回到等待。')) return;
+  try { await api(Object.assign({ action: 'tgo', cancel: true }, GOROOM)); GOAT = 0; msg('goMsg', '已取消。', true); goPoll(); }
+  catch (e) { msg('goMsg', e.message); }
+};
+
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   TAB = b.dataset.tab;
   document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
@@ -230,11 +325,13 @@ async function reload(toCurrent) {
     if (TAB === 'solo') {
       const want = toCurrent || !$('fContest').value ? CFG.contest : $('fContest').value;
       DATA = await api({ action: 'tlist', contest: want });
+      DATA.test = DATA.list.filter(s => s.test); DATA.list = DATA.list.filter(s => !s.test);   // 測試帳號不算正式成績
       fillContests($('fContest'), DATA.contests, CFG.contest, want);
       msg('mList', nowT(), true); renderSolo();
     } else {
       const want = toCurrent || !$('gContest').value ? CFG.tContest : $('gContest').value;
       GDATA = await api({ action: 'glist', contest: want });
+      GDATA.test = GDATA.list.filter(t => t.test); GDATA.list = GDATA.list.filter(t => !t.test);
       fillContests($('gContest'), GDATA.contests, CFG.tContest, want);
       msg('gMsg', nowT(), true); renderTeam();
     }
@@ -278,6 +375,8 @@ function renderSolo() {
     '<td>' + fmtT(s.time) + '</td><td class="' + (s.switches >= 3 ? 'warn' : '') + '">' + (s.switches || 0) + '</td><td>' + pill(s.status) + '</td><td>' + esc(s.start) + '</td>' +
     '<td class="wrap2">' + esc(s.wrong) + '</td><td><button class="gray" data-del="' + esc(s.id) + '" data-act="tdel" data-who="' + esc(s.cls + ' 班 ' + s.seat + ' 號 ' + s.name) + '">刪除重考</button></td></tr>'
   ).join('') || '<tr><td colspan="13" class="note">還沒有學生開考。</td></tr>';
+  $('testBody').innerHTML = DATA.test.slice().sort(bySeat).map(s => '<tr><td>' + esc(s.cls) + '</td><td>' + s.seat + '</td><td>' + esc(s.name) + '</td><td><b>' + (s.done ? s.score : '') + '</b></td><td>' + (s.done ? s.correct + '/40' : '') + '</td><td>' + fmtT(s.time) + '</td><td>' + pill(s.status) + '</td><td>' + esc(s.start) + '</td></tr>').join('')
+    || '<tr><td colspan="8" class="note">還沒有測試紀錄。</td></tr>';
   $('wTitle').textContent = ct + '・' + GN[cur.g];
   const ws = DATA.words.filter(w => w.grade === cur.g && w.n >= 3).map(w => Object.assign({ rate: w.wrong / w.n }, w)).sort((a, b) => b.rate - a.rate || b.wrong - a.wrong).slice(0, 40);
   $('wbody').innerHTML = ws.map(w => '<tr><td><b>' + esc(w.en) + '</b></td><td>' + esc(w.zh) + '</td><td>' + w.n + '</td><td>' + w.wrong + '</td><td><span class="bar" style="width:' + Math.round(w.rate * 80) + 'px"></span> ' + Math.round(w.rate * 100) + '%</td></tr>').join('')
@@ -310,6 +409,8 @@ function renderTeam() {
     '<td class="' + (t.switches >= 3 ? 'warn' : '') + '">' + (t.switches || 0) + '</td><td>' + pill(t.status) + '</td><td class="wrap2">' + esc(t.answers) + '</td>' +
     '<td><button class="gray" data-del="' + esc(t.id) + '" data-act="gdel" data-who="第 ' + t.no + ' 組「' + esc(t.team) + '」">刪除重考</button></td></tr>'
   ).join('') || '<tr><td colspan="11" class="note">還沒有隊伍開考。</td></tr>';
+  $('gTestBody').innerHTML = GDATA.test.slice().sort((a, b) => a.grade - b.grade).map(t => '<tr><td>' + GN[t.grade] + '</td><td>' + esc(t.team) + '</td><td><b>' + (t.done ? t.score : '') + '</b></td><td>' + (t.done ? t.correct + '/20' : '') + '</td><td>' + fmtT(t.time) + '</td><td>' + pill(t.status) + '</td><td class="wrap2">' + esc(t.answers) + '</td></tr>').join('')
+    || '<tr><td colspan="7" class="note">還沒有測試紀錄。</td></tr>';
 }
 $('gCsv').onclick = () => {
   if (!GDATA) return;
