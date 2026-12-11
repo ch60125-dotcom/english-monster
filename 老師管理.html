@@ -20,6 +20,10 @@
   .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 18px; }
   .grid label { display:block; font-weight: bold; font-size: 14px; margin-bottom: 4px; }
   .grid input, .grid select { width: 100%; }
+  .grid .full { grid-column: 1 / -1; }
+  .revBox { display:flex; gap: 22px; flex-wrap: wrap; margin: 4px 0; }
+  .grid .revBox label { display:flex; align-items:center; gap: 6px; font-size: 16px; cursor: pointer; }
+  .grid .revBox input { width: 20px; height: 20px; }
   .sub { grid-column: 1 / -1; font-weight: bold; color: var(--purple); border-bottom: 2px solid var(--line); padding-bottom: 4px; margin-top: 6px; }
   .msg { min-height: 1.3em; font-weight: bold; margin-top: 8px; }
   .msg.err { color: var(--red); } .msg.ok { color: var(--green); }
@@ -91,7 +95,9 @@
         <div class="sub">⚔️ 個人挑戰賽</div>
         <div><label>場次名稱</label><input id="cContest" maxlength="20"></div>
         <div><label>限時（分鐘）</label><input id="cLimit" type="number" min="1" max="30"></div>
-        <div><label>公布個人賽答案</label><select id="cReveal"><option value="0">否：學生看不到正確答案</option><option value="1">是：學生重新登入可看錯題和答案</option></select></div>
+        <div class="full"><label>公布個人賽答案（勾選的年級，已交卷的學生重新登入可以看自己的錯題和正確答案）</label>
+          <div class="revBox"><label><input type="checkbox" class="cRev" value="4"> 四年級</label><label><input type="checkbox" class="cRev" value="5"> 五年級</label><label><input type="checkbox" class="cRev" value="6"> 六年級</label></div>
+          <div class="note">建議那個年級全部班級都考完再勾。換場次名稱時會自動取消。</div></div>
         <div class="sub">🛡️ 團體挑戰賽（終極關卡）</div>
         <div><label>場次名稱</label><input id="cTContest" maxlength="20"></div>
         <div><label>限時（分鐘）</label><input id="cTLimit" type="number" min="1" max="60"></div>
@@ -235,15 +241,16 @@ function fillCfg(c) {
   CFG = c;
   $('cOpen').value = c.open ? '1' : '0'; $('cAuto').value = c.autoSubmit;
   $('cContest').value = c.contest; $('cLimit').value = c.limit; $('cTContest').value = c.tContest; $('cTLimit').value = c.tLimit;
-  $('cReveal').value = c.reveal ? '1' : '0';
+  document.querySelectorAll('.cRev').forEach(b => b.checked = (c.reveal || []).indexOf(Number(b.value)) >= 0);
 }
 $('bSave').onclick = async () => {
-  const cfg = { open: $('cOpen').value === '1', autoSubmit: Number($('cAuto').value), contest: $('cContest').value.trim(), limit: Number($('cLimit').value), tContest: $('cTContest').value.trim(), tLimit: Number($('cTLimit').value), reveal: $('cReveal').value === '1' };
+  const cfg = { open: $('cOpen').value === '1', autoSubmit: Number($('cAuto').value), contest: $('cContest').value.trim(), limit: Number($('cLimit').value), tContest: $('cTContest').value.trim(), tLimit: Number($('cTLimit').value), reveal: [...document.querySelectorAll('.cRev:checked')].map(b => Number(b.value)) };
   const changed = [];
   if (CFG && cfg.contest !== CFG.contest) changed.push('個人場次改成「' + cfg.contest + '」');
   if (CFG && cfg.tContest !== CFG.tContest) changed.push('團體場次改成「' + cfg.tContest + '」');
   if (changed.length && !confirm(changed.join('、') + '：這就是新的比賽，每個人／每隊都可以再考一次（舊成績保留）。確定嗎？')) return;
-  if (CFG && cfg.reveal && !CFG.reveal && !confirm('要公布個人賽答案嗎？\n已交卷的學生重新登入就能看到自己答錯的題目和正確答案。\n建議全部班級都考完再公布，避免答案先傳出去。')) return;
+  const GN = { 4: '四', 5: '五', 6: '六' }, newRev = CFG ? cfg.reveal.filter(g => (CFG.reveal || []).indexOf(g) < 0) : [];
+  if (newRev.length && cfg.contest === CFG.contest && !confirm('要公布' + newRev.map(g => GN[g] + '年級').join('、') + '的個人賽答案嗎？\n已交卷的學生重新登入就能看到自己答錯的題目和正確答案。\n請確認這個年級的班級都考完了，避免答案先傳出去。')) return;
   $('bSave').disabled = true;
   try { const r = await api({ action: 'tcfg', cfg }); fillCfg(r.cfg); msg('mSave', '✅ 已儲存', true); await reload(true); }
   catch (e) { msg('mSave', e.message); }
