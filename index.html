@@ -207,6 +207,16 @@
   .cloze .cz:disabled { opacity: .8; }
   @media (max-width: 700px) { .cloze .cl, .cloze .cz { width: 42px; height: 56px; font-size: 30px; line-height: 56px; } }
   .stagebar { text-align:center; font-weight:800; color:#fff; background: linear-gradient(90deg,#ff9f1c,#ff6b6b); border-radius: 999px; padding: 6px 14px; margin: 0 auto 8px; width: fit-content; }
+  .rev { margin-top: 18px; text-align: left; }
+  .rev h2 { margin: 0 0 8px; }
+  .rev table { width: 100%; border-collapse: collapse; font-size: 19px; }
+  .rev th { background: #efe7ff; color: #4a3a86; padding: 8px; text-align: left; }
+  .rev td { padding: 8px; border-bottom: 1px solid #eee6fb; vertical-align: top; }
+  .rev td small { display:block; font-size: 14px; color: #7a6f90; }
+  .rev .no { color: #d63b3b; } .rev .yes { color: #17864f; font-weight: 700; }
+  .rev tr.r-ok td { background: #f2fbf5; }
+  .rev .revok { font-size: 22px; font-weight: 800; color: #17864f; padding: 10px 0; }
+  .rev.wait { background: #f6f2ff; border-radius: 14px; padding: 12px 16px; color: #5b4d86; font-size: 17px; line-height: 1.6; }
   .teacherLink { position: fixed; right: 14px; bottom: 12px; z-index: 5; padding: 8px 14px; border-radius: 999px;
     background: rgba(255,255,255,.22); color: #fff; font-size: 16px; font-weight: 700; text-decoration: none; border: 1px solid rgba(255,255,255,.4); }
   .teacherLink:hover { background: rgba(255,255,255,.38); }
@@ -350,6 +360,7 @@
         <div><span id="rCorrectLbl">答對題數</span><b id="rCorrect">--</b></div>
         <div><span>用時</span><b id="rTime">--</b></div>
       </div>
+      <div id="revWrap"></div>
       <div id="dexWrap"></div>
       <p id="rSend" class="mt"></p>
       <div class="err" id="eSend"></div>
@@ -437,6 +448,7 @@ async function goOpen() {
     if (!r.resume || !S.ex) S.ex = r.ex || [];      // 個人賽避開團體賽用字；考到一半回來沿用原本那份，題目才不會變
     S.contest = r.cfg.contest; S.test = !!r.test;
     save();
+    if (r.done) { showDoneReview(r); btn.disabled = false; return; }
     if (r.resume) startGame();
     else if (isTeam() || S.tutDone) showRules();
     else startTutorial();
@@ -845,7 +857,9 @@ function finish(why) {
     S.pending = Object.assign({ action: 'gsubmit', contest: S.contest, token: S.token, answers: S.answers, switches: S.switches || 0, time: used, status: why }, ident());
   } else {
     let correct = 0;
-    const items = QS.map((q, i) => { const ok = VK.isRight(BANK, q, S.answers[i]); if (ok) correct++; return [q.en, q.zh, ok ? 1 : 0]; });
+    const yourAns = a => a == null || a === '' ? '（沒作答）' : typeof a === 'number' ? VK.showEn(BANK.words[a]) : String(a);
+    const items = QS.map((q, i) => { const ok = VK.isRight(BANK, q, S.answers[i]); if (ok) correct++; return [q.en, q.zh, ok ? 1 : 0, yourAns(S.answers[i])]; });
+    S.review = items.filter(it => !it[2]).map(it => [it[1], it[3], it[0]]);
     S.result = { score: correct * ST1.points.c2e, correct, time: used, why };
     S.pending = Object.assign({ action: 'submit', contest: S.contest, token: S.token, items, switches: S.switches || 0, time: used, status: why }, ident());
   }
@@ -860,7 +874,7 @@ function showResult() {
   $('resTitle').textContent = team ? '🛡️ 團體挑戰賽結束' : '📖 個人挑戰賽結束';
   $('rScore').textContent = r.score == null ? '…' : r.score;
   $('rCorrect').textContent = r.correct == null ? '…' : r.correct + ' / ' + total;
-  const t = Math.round(r.time); $('rTime').textContent = Math.floor(t / 60) + ' 分 ' + (t % 60) + ' 秒';
+  const t = Math.round(r.time); $('rTime').textContent = r.time == null ? '--' : Math.floor(t / 60) + ' 分 ' + (t % 60) + ' 秒';
   $('resBadge').innerHTML = team || r.score == null ? '' : r.score >= ST1.pass
     ? '<div class="badge pass">🏅 過關！獲得「英語怪物勇者」</div>'
     : '<div class="badge fail">還差 ' + (ST1.pass - r.score) + ' 分過關，繼續加油！</div>';
@@ -872,7 +886,9 @@ function showResult() {
     (S.answers || []).forEach((a, i) => { if (qOk(i)) got.push(i); });
   }
   $('dexWrap').innerHTML = team ? '' : dexHtml(got);
+  $('revWrap').innerHTML = '';
   show('sResult');
+  if (!S.pending) showReviewArea();   // 成績已經送出（例如重新整理後）：顯示錯題區
   if (!showResult.fired && ((!team && r.score >= ST1.pass) || (team && r.score != null && r.score >= 80))) { showResult.fired = true; confetti(); }
 }
 const NEXT_BTN = '<div class="acts"><button class="btn gray small" id="bNew">換下一位</button></div>';
@@ -889,8 +905,10 @@ async function send() {
     const r = await api(S.pending);
     S.pending = null;
     if (isTeam()) { S.result.score = r.score; S.result.correct = r.correct; showResult(); }
+    if (!isTeam()) S.reveal = !!r.reveal;
     save();
     $('rSend').innerHTML = '<span class="ok-badge">✅ 成績已經送出' + (isTeam() ? '' : '，可以舉手告訴老師了') + '。</span>' + NEXT_BTN;
+    showReviewArea();
   } catch (e) {
     $('rSend').textContent = '';
     $('eSend').textContent = '成績還沒送出：' + e.message + (e.net ? '\n會自動再試，也可以按下面的按鈕。請不要關掉這個頁面。' : '\n請舉手請老師協助。');
@@ -900,6 +918,49 @@ async function send() {
   sending = false;
 }
 $('bResend').onclick = send;
+
+// ---------- 錯題複習 ----------
+// 個人賽：老師在管理頁「公布個人賽答案」後才顯示；團體賽：大螢幕按「顯示答案」後才顯示
+function soloReviewHtml(list) {
+  if (!list) return '<div class="rev wait">📖 這次交卷沒有留下錯題紀錄（在錯題複習功能上線前交卷的）。</div>';
+  if (!list.length) return '<div class="rev"><h2>📖 錯題複習</h2><div class="revok">🏆 全部答對，太厲害了！</div></div>';
+  return '<div class="rev"><h2>📖 錯題複習（' + list.length + ' 題）</h2><table><thead><tr><th>中文</th><th>你的答案</th><th>正確答案</th></tr></thead><tbody>' +
+    list.map(x => '<tr><td>' + esc(x[0]) + '</td><td class="en no">' + esc(x[1]) + ' ❌</td><td class="en yes">' + esc(x[2]) + ' ✅</td></tr>').join('') + '</tbody></table></div>';
+}
+function teamReviewHtml(list) {
+  return '<div class="rev"><h2>📖 答案公布</h2><table><thead><tr><th>題號</th><th>你們寫的</th><th>正確答案</th></tr></thead><tbody>' +
+    list.map(x => '<tr class="' + (x.ok ? 'r-ok' : 'r-no') + '"><td>' + x.no + (x.ask ? '<small>' + esc(x.ask) + '</small>' : '') + '</td><td class="en ' + (x.ok ? 'yes' : 'no') + '">' + esc(x.your || '（空白）') + (x.ok ? ' ○' : ' ×') + '</td><td class="en">' + (x.ok ? '' : esc(x.ans) + (x.alts.length ? '<small>也算對：' + esc(x.alts.join('、')) + '</small>' : '')) + '</td></tr>').join('') + '</tbody></table></div>';
+}
+const WAIT_REV = t => '<div class="rev wait">📖 ' + t + '</div>';
+let revT = null;
+function showReviewArea() {
+  clearTimeout(revT);
+  if (isTeam()) { $('revWrap').innerHTML = WAIT_REV('老師在大螢幕公布答案後，這裡會顯示每一題的對錯和正確答案。'); pollTeamReview(); return; }
+  $('revWrap').innerHTML = S.reveal ? soloReviewHtml(S.review) : WAIT_REV('全部班級都考完、老師公布答案後，可以再登入一次（輸入一樣的班級、座號、姓名）查看自己答錯的題目和正確答案。');
+}
+async function pollTeamReview() {
+  if (!$('sResult').classList.contains('on') || !isTeam()) return;
+  try {
+    const r = await api(Object.assign({ action: 'gresult' }, ident()));
+    if (r.reveal) { $('revWrap').innerHTML = teamReviewHtml(r.list); return; }
+  } catch (e) {}
+  revT = setTimeout(pollTeamReview, 4000 + Math.random() * 2000);
+}
+// 已經交卷、老師也公布答案了：重新登入就直接看錯題
+function showDoneReview(r) {
+  S.done = true; S.result = { score: r.score, correct: r.correct, time: null, why: 'review' }; S.pending = null;
+  S.reveal = true; S.review = r.review; save();
+  $('whoResult').textContent = whoText();
+  $('resTitle').textContent = '📖 我的錯題複習';
+  $('endWhy').textContent = '老師已經公布答案，來看看哪裡答錯吧！';
+  $('rScore').textContent = r.score; $('rCorrect').textContent = r.correct + ' / ' + ST1.total; $('rCorrectLbl').textContent = '答對題數';
+  $('rTime').textContent = '--';
+  $('resBadge').innerHTML = r.score >= ST1.pass ? '<div class="badge pass">🏅 過關！英語怪物勇者</div>' : '';
+  $('revWrap').innerHTML = soloReviewHtml(r.review);
+  $('dexWrap').innerHTML = '';
+  $('rSend').innerHTML = NEXT_BTN; $('eSend').textContent = ''; $('bResend').style.display = 'none';
+  show('sResult');
+}
 document.addEventListener('click', e => { if (e.target && e.target.id === 'bNew') { S = {}; save(); location.reload(); } });
 
 // ---------- 開機：有沒交完的成績就先顯示 ----------

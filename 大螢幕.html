@@ -309,9 +309,12 @@ $('bPlay').onclick = play;
 $('bPrev').onclick = () => { if (I > 0) { I--; render(); } };
 $('bNext').onclick = () => { if (I < 19) { I++; render(); } };
 $('bAns').onclick = () => {
-  if (!showAns && !confirm('答案會顯示在大螢幕上，確定所有隊伍都交卷了嗎？')) return;
+  if (!showAns && !confirm('答案會顯示在大螢幕上，各隊平板也會同時顯示每題對錯和正確答案。\n確定所有隊伍都交卷了嗎？')) return;
   showAns = !showAns; render();
+  // 第一次顯示答案：各隊平板也一起顯示每題對錯和正確答案（之後隱藏只影響大螢幕）
+  if (showAns && !revealSent) { revealSent = true; api({ action: 'treveal', pw: PW, grade, on: 1 }).catch(() => { revealSent = false; }); }
 };
+let revealSent = false;
 $('bExit').onclick = () => { if (confirm('離開這個年級的播放畫面？')) location.reload(); };
 document.addEventListener('keydown', e => {
   if ($('stage').style.display !== 'flex') return;

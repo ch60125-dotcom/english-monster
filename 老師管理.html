@@ -91,6 +91,7 @@
         <div class="sub">⚔️ 個人挑戰賽</div>
         <div><label>場次名稱</label><input id="cContest" maxlength="20"></div>
         <div><label>限時（分鐘）</label><input id="cLimit" type="number" min="1" max="30"></div>
+        <div><label>公布個人賽答案</label><select id="cReveal"><option value="0">否：學生看不到正確答案</option><option value="1">是：學生重新登入可看錯題和答案</option></select></div>
         <div class="sub">🛡️ 團體挑戰賽（終極關卡）</div>
         <div><label>場次名稱</label><input id="cTContest" maxlength="20"></div>
         <div><label>限時（分鐘）</label><input id="cTLimit" type="number" min="1" max="60"></div>
@@ -234,13 +235,15 @@ function fillCfg(c) {
   CFG = c;
   $('cOpen').value = c.open ? '1' : '0'; $('cAuto').value = c.autoSubmit;
   $('cContest').value = c.contest; $('cLimit').value = c.limit; $('cTContest').value = c.tContest; $('cTLimit').value = c.tLimit;
+  $('cReveal').value = c.reveal ? '1' : '0';
 }
 $('bSave').onclick = async () => {
-  const cfg = { open: $('cOpen').value === '1', autoSubmit: Number($('cAuto').value), contest: $('cContest').value.trim(), limit: Number($('cLimit').value), tContest: $('cTContest').value.trim(), tLimit: Number($('cTLimit').value) };
+  const cfg = { open: $('cOpen').value === '1', autoSubmit: Number($('cAuto').value), contest: $('cContest').value.trim(), limit: Number($('cLimit').value), tContest: $('cTContest').value.trim(), tLimit: Number($('cTLimit').value), reveal: $('cReveal').value === '1' };
   const changed = [];
   if (CFG && cfg.contest !== CFG.contest) changed.push('個人場次改成「' + cfg.contest + '」');
   if (CFG && cfg.tContest !== CFG.tContest) changed.push('團體場次改成「' + cfg.tContest + '」');
   if (changed.length && !confirm(changed.join('、') + '：這就是新的比賽，每個人／每隊都可以再考一次（舊成績保留）。確定嗎？')) return;
+  if (CFG && cfg.reveal && !CFG.reveal && !confirm('要公布個人賽答案嗎？\n已交卷的學生重新登入就能看到自己答錯的題目和正確答案。\n建議全部班級都考完再公布，避免答案先傳出去。')) return;
   $('bSave').disabled = true;
   try { const r = await api({ action: 'tcfg', cfg }); fillCfg(r.cfg); msg('mSave', '✅ 已儲存', true); await reload(true); }
   catch (e) { msg('mSave', e.message); }
