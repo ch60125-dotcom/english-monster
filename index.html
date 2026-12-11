@@ -136,6 +136,11 @@
   .sheet .q span { flex:none; width: 84px; white-space: nowrap; font-weight: bold; font-size: 19px; color: var(--purple); }
   .sheet .q input { font-size: 24px; padding: 10px 12px; }
   .sheet .q input.filled { border-color: #b9a3f5; background: #faf7ff; }
+  .sheet .q.cur { background: #fff3c4; border-radius: 14px; box-shadow: 0 0 0 4px #ffc83d; }
+  .sheet .q.cur span { background: #ffc83d !important; color: #3a2400 !important; }
+  .nowq { position: sticky; top: 0; z-index: 3; text-align:center; font-size: 24px; font-weight: 800; color: #3a2400; background: #ffe58a; border-radius: 14px; padding: 8px 12px; margin-bottom: 12px; box-shadow: 0 4px 0 #e0b100; }
+  .nowq.flash { animation: nowflash .9s ease-out 2; }
+  @keyframes nowflash { 50% { background: #ffc83d; transform: scale(1.03); } }
 
   /* 結果 */
   .big { font-size: 100px; font-weight: bold; color: #c98f00; line-height: 1; }
@@ -325,7 +330,8 @@
       <span class="timer" id="timer2"></span>
     </div>
     <div class="card">
-      <div class="guide">聽大螢幕播放題目，把英文寫在<b>同一題號</b>的格子裡。可以修改，寫完全部再按「交卷」。大小寫都可以。</div>
+      <div class="nowq" id="nowQ">📢 等大螢幕播放第 1 題…</div>
+      <div class="guide">聽大螢幕播放題目，把英文寫在<b>同一題號</b>的格子裡（正在播的那一格會變成<b>黃色</b>）。可以修改，寫完全部再按「交卷」。大小寫都可以。</div>
       <div class="sheet" id="sheet"></div>
       <div class="err" id="eSheet"></div>
       <div class="center mt"><button class="btn purple" id="bSheetDone">交卷</button></div>
@@ -428,6 +434,7 @@ async function goOpen() {
     S.cfg = r.cfg;
     if (S.contest !== r.cfg.contest || !r.resume) { S.answers = []; S.switches = 0; S.done = false; S.result = null; S.pending = null; S.token = null; S.goAt = 0; }
     if (S.contest !== r.cfg.contest) S.tutDone = false;
+    if (!r.resume || !S.ex) S.ex = r.ex || [];      // 個人賽避開團體賽用字；考到一半回來沿用原本那份，題目才不會變
     S.contest = r.cfg.contest; S.test = !!r.test;
     save();
     if (r.resume) startGame();
@@ -735,7 +742,7 @@ function startSolo() {
   BANK = VK.parseBank(window.WORD_BANK[S.grade]);
   // 每位學生各自抽 40 題（同年級同一份題庫），先考的班級傳題目也沒用
   const seed = S.contest + '|' + S.cls + '|' + S.seat;
-  QS = VK.makeQuiz(BANK, { contestSeed: seed, studentSeed: seed, plan: ST1.plan, points: ST1.points, cloze: ST1.cloze });
+  QS = VK.makeQuiz(BANK, { contestSeed: seed, studentSeed: seed, plan: ST1.plan, points: ST1.points, cloze: ST1.cloze, exclude: S.ex });
   IDX = S.answers.length;
   $('whoQuiz').textContent = whoText();
   updDex(soloCorrect(), QS.length);
@@ -778,6 +785,27 @@ function startSheet() {
   });
   upd(); $('eSheet').textContent = '';
   show('sSheet');
+  CUR = -1; showCur(0); clearTimeout(curT); pollCur();
+}
+// 跟著大螢幕：每隔幾秒問一次「現在播到第幾題」，把那一格標黃、捲過去
+let CUR = -1, curT = null;
+function showCur(n) {
+  if (n === CUR) return;
+  CUR = n;
+  document.querySelectorAll('#sheet .q').forEach((d, i) => d.classList.toggle('cur', i === n - 1));
+  const b = $('nowQ');
+  b.textContent = n ? '📢 大螢幕正在播：第 ' + n + ' 題' : '📢 等大螢幕播放第 1 題…';
+  if (!n) return;
+  b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
+  const row = document.querySelectorAll('#sheet .q')[n - 1], ae = document.activeElement;
+  // 正在別格打字時不要搶走游標，只捲動畫面
+  if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (row && (!ae || ae.tagName !== 'INPUT')) { const inp = row.querySelector('input'); if (inp && !inp.value) inp.focus({ preventScroll: true }); }
+}
+async function pollCur() {
+  if (MODE !== 'quiz' || !isTeam()) return;
+  try { const r = await api(Object.assign({ action: 'wait' }, ident())); if (MODE === 'quiz' && r.cur != null) showCur(r.cur); } catch (e) {}
+  curT = setTimeout(pollCur, 3000 + Math.random() * 2000);   // 錯開，20 多台不要同時問
 }
 $('bSheetDone').onclick = () => {
   const blank = S.answers.filter(a => !a.trim()).length;
@@ -839,7 +867,7 @@ function showResult() {
   $('rCorrectLbl').textContent = team ? '答對題數' : '收服怪物';
   let got = [];
   if (!team) {
-    if (!QS.length && S.grade) { const sd = S.contest + '|' + S.cls + '|' + S.seat; QS = VK.makeQuiz(VK.parseBank(window.WORD_BANK[S.grade]), { contestSeed: sd, studentSeed: sd, plan: ST1.plan, points: ST1.points, cloze: ST1.cloze }); }
+    if (!QS.length && S.grade) { const sd = S.contest + '|' + S.cls + '|' + S.seat; QS = VK.makeQuiz(VK.parseBank(window.WORD_BANK[S.grade]), { contestSeed: sd, studentSeed: sd, plan: ST1.plan, points: ST1.points, cloze: ST1.cloze, exclude: S.ex }); }
     if (!BANK && S.grade) BANK = VK.parseBank(window.WORD_BANK[S.grade]);
     (S.answers || []).forEach((a, i) => { if (qOk(i)) got.push(i); });
   }

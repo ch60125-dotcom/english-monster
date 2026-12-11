@@ -102,7 +102,10 @@
     const plan = opt.plan || (opt.listen ? PLAN_LISTEN : PLAN_NOLISTEN);
     const points = opt.points || POINTS;
     const rc = rng('C|' + opt.contestSeed), rs = rng('S|' + opt.studentSeed);
-    const pool = shuffle(bank.words, rc);
+    // opt.exclude：要避開的字（團體賽用字，伺服器只給編碼）；英文或任何也算對的寫法符合就不出
+    const ex = new Set(opt.exclude || []);
+    const hit = function (w) { return [w.en].concat(w.alts).some(function (s) { return ex.has(hash(normEn(s))); }); };
+    const pool = shuffle(ex.size ? bank.words.filter(function (w) { return !hit(w); }) : bank.words, rc);
     const used = {};    // 同一份考卷，英文相同的詞只出一次（例如 cold 寒冷的／感冒）
     const take = function (filter) {
       for (let i = 0; i < pool.length; i++) {
