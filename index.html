@@ -403,7 +403,7 @@ async function api(p) {
   catch (e) { const x = new Error('網路連線失敗，請再試一次。'); x.net = true; throw x; }
   let j;
   try { j = await res.json(); } catch (e) { const x = new Error('伺服器回應錯誤，請再試一次。'); x.net = true; throw x; }
-  if (!j.ok) throw new Error(j.error || '發生錯誤');
+  if (!j.ok) { const x = new Error(j.error || '發生錯誤'); if (j.busy) x.net = true; throw x; }   // 伺服器忙碌：和斷線一樣自動重送
   return j;
 }
 const isTeam = () => S.mode === 'team';
@@ -865,7 +865,8 @@ function finish(why) {
   }
   save();
   showResult();
-  send();
+  // 時間到時全班同一秒交卷：每台隨機晚 0～4 秒再送，錯開排隊
+  if (why === 'timeup') { $('rSend').innerHTML = '成績送出中…'; setTimeout(send, Math.random() * 4000); } else send();
 }
 function showResult() {
   const r = S.result, team = isTeam(), total = team ? (S.cfg && S.cfg.n) || 20 : ST1.total;
@@ -913,7 +914,7 @@ async function send() {
     $('rSend').textContent = '';
     $('eSend').textContent = '成績還沒送出：' + e.message + (e.net ? '\n會自動再試，也可以按下面的按鈕。請不要關掉這個頁面。' : '\n請舉手請老師協助。');
     $('bResend').style.display = '';
-    if (e.net) retryT = setTimeout(send, 5000);
+    if (e.net) retryT = setTimeout(send, 3000 + Math.random() * 4000);   // 隨機間隔，不要大家同時重送
   }
   sending = false;
 }
