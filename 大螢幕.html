@@ -119,7 +119,7 @@
     <button id="bLobby">名單</button>
     <label>語音 <select class="voiceSel" style="max-width:220px"></select></label>
     <label>語速 <select id="rate"><option value="0.7">慢</option><option value="0.85" selected>中</option><option value="1">正常</option></select></label>
-    <label>每題 <select id="secs"><option value="20">20 秒</option><option value="30" selected>30 秒</option><option value="45">45 秒</option><option value="60">60 秒</option></select></label>
+    <label>每題 <select id="secs"><option value="20">20 秒</option><option value="30" selected>30 秒</option><option value="45">45 秒</option><option value="60">60 秒</option><option value="90">90 秒</option><option value="120">120 秒</option><option value="custom">自訂…</option></select></label>
     <button id="bAns">顯示答案</button>
     <button id="bExit">換年級</button>
   </div>
@@ -324,6 +324,20 @@ document.addEventListener('keydown', e => {
   if (e.key === 'a' || e.key === 'A') $('bAns').click();
 });
 document.querySelectorAll('.voiceSel').forEach(s => s.onchange = () => setVoice(s.value));
+// 每題作答秒數：可以自訂，各年級分開記在這台電腦（例如六年級輪流作答設長一點）
+function setSecs(v) {
+  const sel = $('secs');
+  if (![...sel.options].some(o => o.value === String(v))) { const o = document.createElement('option'); o.value = String(v); o.textContent = v + ' 秒'; sel.insertBefore(o, sel.querySelector('option[value="custom"]')); }
+  sel.value = String(v);
+  try { localStorage.setItem('mk_secs_' + grade, String(v)); } catch (e) {}
+}
+let lastSecs = '30';
+$('secs').onfocus = () => { lastSecs = $('secs').value; };
+$('secs').onchange = () => {
+  if ($('secs').value !== 'custom') { setSecs($('secs').value); return; }
+  const n = Math.round(Number(prompt('每題作答幾秒？（10～300）', lastSecs)));
+  if (n >= 10 && n <= 300) setSecs(n); else $('secs').value = lastSecs;
+};
 $('bTry').onclick = () => { speechSynthesis.cancel(); sayOnce('Hello! Welcome to the English Monster Challenge. Number one: elephant.'); };
 $('iPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('bGo').click(); });
 $('bGo').onclick = async () => {
@@ -336,6 +350,8 @@ $('bGo').onclick = async () => {
     $('lTitle').textContent = '🛡️ 終極關卡・' + GNAME[grade] + '　等待各隊登入';
     $('login').style.display = 'none';
     if (!VOICE) pickVoice();
+    let sv = null; try { sv = localStorage.getItem('mk_secs_' + grade); } catch (e) {}
+    setSecs(Number(sv) >= 10 ? Number(sv) : 30);   // 這個年級上次用的秒數
     render(); view('lobby');
     if (!VOICE) alert('這台電腦找不到英語語音，請改用 Edge 或 Chrome 瀏覽器。');
   } catch (e) { $('eLogin').textContent = e.message; }
