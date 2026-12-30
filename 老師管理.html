@@ -10,6 +10,9 @@
   body { margin:0; font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; background: var(--bg); color: var(--ink); }
   .wrap { max-width: 1200px; margin: 0 auto; padding: 18px; }
   h1 { margin: 6px 0 14px; font-size: 28px; }
+  .hd { display:flex; align-items:center; flex-wrap:wrap; gap: 8px 16px; margin-bottom: 14px; } .hd h1 { margin: 6px 0; }
+  .bigbtn { margin-left:auto; display:inline-block; font-size: 17px; font-weight: bold; padding: 10px 18px; border-radius: 10px; background: var(--purple); color:#fff; text-decoration:none; box-shadow: 0 3px 0 #4b25c4; }
+  .bigbtn:hover { filter: brightness(1.08); }
   .card { background:#fff; border-radius: 16px; padding: 18px; box-shadow: 0 3px 0 var(--line), 0 6px 18px rgba(60,30,100,.08); margin-bottom: 16px; }
   .card h2 { margin: 0 0 12px; font-size: 20px; }
   input, select { font-family: inherit; font-size: 16px; padding: 7px 10px; border: 2px solid var(--line); border-radius: 10px; }
@@ -60,7 +63,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>👾 英語怪物挑戰賽｜老師管理</h1>
+  <div class="hd"><h1>👾 英語怪物挑戰賽｜老師管理</h1><a class="bigbtn" href="大螢幕.html" target="_blank" rel="noopener">🖥️ 打開大螢幕</a></div>
 
   <div class="card" id="cLogin">
     <h2>老師登入</h2>
