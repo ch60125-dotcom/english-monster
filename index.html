@@ -140,6 +140,20 @@
   .sheet .q.cur span { background: #ffc83d !important; color: #3a2400 !important; }
   .nowq { position: sticky; top: 0; z-index: 3; text-align:center; font-size: 24px; font-weight: 800; color: #3a2400; background: #ffe58a; border-radius: 14px; padding: 8px 12px; margin-bottom: 12px; box-shadow: 0 4px 0 #e0b100; }
   .nowq.flash { animation: nowflash .9s ease-out 2; }
+  /* 團體賽輪流作答：平板放在前方，跑上來的人一眼看懂 */
+  .relay { text-align:center; }
+  .rteam { font-size: 30px; font-weight: 900; color: var(--purple); }
+  .rq { font-size: 30px; font-weight: 800; margin-top: 4px; }
+  .rq.flash { animation: nowflash .9s ease-out 2; border-radius: 14px; }
+  .rturn { font-size: 26px; margin: 10px 0 4px; color: var(--sub); }
+  .rturn b { display:block; font-size: 60px; line-height: 1.2; color:#3a2400; background:#ffe58a; border-radius: 20px; padding: 10px 16px; margin-top: 6px; box-shadow: 0 6px 0 #e0b100; }
+  .rask { font-size: 28px; font-weight: bold; margin: 14px 0 4px; }
+  .rbox { display:flex; gap: 12px; margin-top: 14px; align-items: stretch; }
+  .rbox input[type=text] { font-size: 34px; text-align:center; }
+  .rbox .btn { flex:none; }
+  .rmsg { font-size: 24px; font-weight: bold; margin-top: 16px; min-height: 32px; }
+  .rmsg.ok { color: var(--green); } .rmsg.no { color: var(--red); }
+  .rnext { font-size: 22px; color: var(--sub); margin-top: 8px; }
   @keyframes nowflash { 50% { background: #ffc83d; transform: scale(1.03); } }
 
   /* 結果 */
@@ -341,11 +355,21 @@
       <span class="timer" id="timer2"></span>
     </div>
     <div class="card">
+      <div class="relay" id="relay" style="display:none">
+        <div class="rteam" id="rTeam"></div>
+        <div class="rq" id="rQ"></div>
+        <div class="rturn">輪到<b id="rWho"></b></div>
+        <div class="rask" id="rAsk"></div>
+        <div class="rbox" id="rBox"><input id="rIn" type="text" maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="把英文寫在這裡"><button class="btn purple" id="rGo">送出</button></div>
+        <div class="rmsg" id="rMsg"></div>
+        <div class="rnext" id="rNext"></div>
+        <div class="center mt"><button class="btn gray small" id="rDone" style="display:none">交卷</button></div>
+      </div>
       <div class="nowq" id="nowQ">📢 等大螢幕播放第 1 題…</div>
       <div class="guide">聽大螢幕播放題目，把英文寫在<b>同一題號</b>的格子裡（正在播的那一格會變成<b>黃色</b>）。可以修改，寫完全部再按「交卷」。大小寫都可以。</div>
       <div class="sheet" id="sheet"></div>
       <div class="err" id="eSheet"></div>
-      <div class="center mt"><button class="btn purple" id="bSheetDone">交卷</button></div>
+      <div class="center mt" id="sheetDoneRow"><button class="btn purple" id="bSheetDone">交卷</button></div>
     </div>
   </section>
 
@@ -640,7 +664,15 @@ function demoNext() {
 function showRules() {
   const c = S.cfg, mins = Math.round(c.limit / 60);
   const away = '比賽中請不要切換到別的 App 或分頁，<b>離開畫面會被記錄</b>' + (c.autoSubmit ? '，離開 ' + c.autoSubmit + ' 次會自動交卷' : '') + '。';
-  const items = isTeam() ? [
+  const order = (S.members || []).map((m, i) => (i + 1) + '. ' + esc(m)).join('　');
+  const items = isTeam() && c.relay ? [
+    '共 <b>' + c.n + ' 題</b>，每題 ' + c.pts + ' 分，滿分 100 分。',
+    '<b>輪流作答</b>：第 1 題由隊員 1 回答、第 2 題隊員 2……照登入時的隊員順序輪流，輪完再從隊員 1 開始。本隊順序：<b>' + order + '</b>',
+    '平板只會出現大螢幕正在播的那一題，畫面上會寫<b>輪到誰</b>。',
+    '寫好按「送出」，<b>送出後就不能修改</b>；大螢幕播下一題後，上一題也不能再送出。',
+    '第 ' + c.n + ' 題送出後就自動交卷。',
+    away
+  ] : isTeam() ? [
     '共 <b>' + c.n + ' 題</b>，每題 ' + c.pts + ' 分，滿分 100 分。',
     '老師會用大螢幕播放題目：聽單字，或聽句子回答問題，把<b>英文拼出來</b>。',
     '每題寫在同一個題號的格子裡，交卷前都可以修改。',
@@ -737,13 +769,16 @@ async function startGame() {
     else { show(isTeam() ? 'sTeam' : 'sSolo'); (isTeam() ? $('eTeam') : $('eSolo')).textContent = e.message; }
     return;
   }
-  S.cfg = r.cfg; S.token = r.token; S.answers = S.answers || []; S.switches = S.switches || 0; save();
+  S.cfg = r.cfg; S.token = r.token; S.answers = S.answers || []; S.switches = S.switches || 0;
+  if (r.answers) applyRelay(r.answers);   // 輪流作答：已送出的題目以伺服器為準
+  save();
   LIMIT = r.cfg.limit; T0 = Date.now() - r.used * 1000;
   beginQuiz();
 }
 function remain() { return LIMIT - (Date.now() - T0) / 1000; }
 function updTimer() {
   if (MODE !== 'quiz') return;
+  if (relayOn()) { $('timer2').textContent = ''; return; }   // 輪流作答沒有整場限時，每題由大螢幕計時
   const s = Math.max(0, Math.ceil(remain()));
   const t = '⏱ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   [$('timer'), $('timer2')].forEach(el => { el.textContent = t; el.className = 'timer' + (s <= 30 ? ' warn' : ''); });
@@ -785,6 +820,7 @@ function soloNext() {
 
 // ---------- 團體：作答卷 ----------
 function startSheet() {
+  if (relayOn()) { startRelay(); return; }
   const n = S.cfg.n;
   while (S.answers.length < n) S.answers.push('');
   $('whoSheet').textContent = whoText();
@@ -802,7 +838,8 @@ function startSheet() {
 }
 // 跟著大螢幕：每隔幾秒問一次「現在播到第幾題」，把那一格標黃、捲過去
 let CUR = -1, curT = null;
-function showCur(n) {
+function showCur(n, ask) {
+  if (relayOn()) { showRelay(n, ask); return; }
   if (n === CUR) return;
   CUR = n;
   document.querySelectorAll('#sheet .q').forEach((d, i) => d.classList.toggle('cur', i === n - 1));
@@ -817,12 +854,87 @@ function showCur(n) {
 }
 async function pollCur() {
   if (MODE !== 'quiz' || !isTeam()) return;
-  try { const r = await api(Object.assign({ action: 'wait' }, ident())); if (MODE === 'quiz' && r.cur != null) showCur(r.cur); } catch (e) {}
-  curT = setTimeout(pollCur, 3000 + Math.random() * 2000);   // 錯開，20 多台不要同時問
+  try { const r = await api(Object.assign({ action: 'wait' }, ident())); if (MODE === 'quiz' && r.cur != null) showCur(r.cur, r.ask); } catch (e) {}
+  // 錯開，20 多台不要同時問；輪流作答問勤一點，換題才跟得上
+  curT = setTimeout(pollCur, relayOn() ? 2000 + Math.random() * 1500 : 3000 + Math.random() * 2000);
 }
 $('bSheetDone').onclick = () => {
   const blank = S.answers.filter(a => !a.trim()).length;
   if (!confirm((blank ? '還有 ' + blank + ' 題沒寫。\n' : '') + '確定要交卷嗎？交卷後就不能修改了。')) return;
+  finish('done');
+};
+
+// ---------- 團體：輪流作答（設定「團體輪流作答（年級）」的年級） ----------
+// 平板放在前方，每題輪到一位隊員跑上來作答；只開放大螢幕正在播的那一題，送出後不能修改
+const relayOn = () => isTeam() && !!(S.cfg && S.cfg.relay);
+const turnNo = q => S.members && S.members.length ? (q - 1) % S.members.length + 1 : 1;
+const turnName = q => '隊員 ' + turnNo(q) + '　' + ((S.members || [])[turnNo(q) - 1] || '');
+let RASK = '';
+function applyRelay(arr) {
+  S.answers = arr.map(a => String(a || ''));
+  S.sent = S.answers.map(a => !!a);
+}
+function startRelay() {
+  const n = S.cfg.n;
+  while (S.answers.length < n) S.answers.push('');
+  S.sent = S.sent || S.answers.map(a => !!a);
+  ['nowQ', 'sheet', 'sheetDoneRow'].forEach(id => $(id).style.display = 'none');
+  document.querySelector('#sSheet .guide').style.display = 'none';
+  $('relay').style.display = '';
+  $('whoSheet').textContent = whoText();
+  $('rTeam').textContent = '第 ' + S.no + ' 組「' + S.team + '」';
+  $('eSheet').textContent = '';
+  show('sSheet');
+  CUR = -1; showRelay(0); clearTimeout(curT); pollCur();
+}
+function showRelay(n, ask) {
+  const n0 = CUR, N = S.cfg.n, changed = n !== n0;
+  if (ask != null) RASK = ask;
+  CUR = n;
+  const q = Math.max(1, n), sent = !!(S.sent && S.sent[q - 1]);
+  $('rQ').textContent = n ? '📢 第 ' + n + ' 題' : '📢 等大螢幕播放第 1 題…';
+  if (changed && n) { const b = $('rQ'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); }
+  $('rWho').textContent = turnName(q);
+  $('rAsk').textContent = n ? RASK : '';
+  $('rBox').style.display = n && !sent ? '' : 'none';
+  if (changed) { $('rIn').value = ''; $('rMsg').textContent = ''; $('rMsg').className = 'rmsg'; }
+  if (sent) {
+    $('rMsg').className = 'rmsg ok'; $('rMsg').textContent = '✅ 第 ' + q + ' 題已送出：' + S.answers[q - 1];
+    $('rNext').textContent = q < N ? '請跑回隊伍。下一題輪到：' + turnName(q + 1) : '全部 ' + N + ' 題都答完了！';
+  } else {
+    $('rNext').textContent = '';
+    if (changed && n0 > 0 && !(S.sent && S.sent[n0 - 1])) { $('rMsg').className = 'rmsg no'; $('rMsg').textContent = '第 ' + n0 + ' 題沒有送出，已經結束了。'; }
+  }
+  const cnt = (S.sent || []).filter(Boolean).length;
+  $('sheetCount').textContent = '已送出 ' + cnt + ' / ' + N + ' 題';
+  $('rDone').style.display = n >= N ? '' : 'none';
+}
+let relayBusy = false;
+async function relaySend() {
+  const q = CUR, a = $('rIn').value.trim();
+  if (!q || relayBusy || (S.sent && S.sent[q - 1])) return;
+  if (!a) { $('rMsg').className = 'rmsg no'; $('rMsg').textContent = '請先把英文寫在格子裡。'; return; }
+  if (!confirm('第 ' + q + ' 題要送出「' + a + '」嗎？\n送出後就不能修改了。')) return;
+  if (!S.token) { ensureStart(0); $('rMsg').className = 'rmsg no'; $('rMsg').textContent = '還在連線，請等 2 秒再按一次「送出」。'; return; }
+  relayBusy = true; $('rGo').disabled = true;
+  $('rMsg').className = 'rmsg'; $('rMsg').textContent = '送出中…';
+  try {
+    const r = await api(Object.assign({ action: 'ganswer', contest: S.contest, token: S.token, q, a }, ident()));
+    applyRelay(r.answers); save();
+    showRelay(CUR);
+    if (S.sent[S.cfg.n - 1]) setTimeout(() => finish('done'), 2500);   // 最後一題送出：自動交卷
+  } catch (e) {
+    $('rMsg').className = 'rmsg no';
+    $('rMsg').textContent = e.net ? '網路不穩，沒有送出，請再按一次「送出」。' : e.message;
+    if (/已經結束|不能再送/.test(e.message)) { $('rBox').style.display = 'none'; }
+  }
+  relayBusy = false; $('rGo').disabled = false;
+}
+$('rGo').onclick = relaySend;
+$('rIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); relaySend(); } });
+$('rDone').onclick = () => {
+  const blank = S.cfg.n - (S.sent || []).filter(Boolean).length;
+  if (!confirm((blank ? '還有 ' + blank + ' 題沒送出。\n' : '') + '確定要交卷嗎？')) return;
   finish('done');
 };
 
@@ -931,7 +1043,7 @@ function soloReviewHtml(list) {
 }
 function teamReviewHtml(list) {
   return '<div class="rev"><h2>📖 答案公布</h2><table><thead><tr><th>題號</th><th>你們寫的</th><th>正確答案</th></tr></thead><tbody>' +
-    list.map(x => '<tr class="' + (x.ok ? 'r-ok' : 'r-no') + '"><td>' + x.no + (x.ask ? '<small>' + esc(x.ask) + '</small>' : '') + '</td><td class="en ' + (x.ok ? 'yes' : 'no') + '">' + esc(x.your || '（空白）') + (x.ok ? ' ○' : ' ×') + '</td><td class="en">' + (x.ok ? '' : esc(x.ans) + (x.alts.length ? '<small>也算對：' + esc(x.alts.join('、')) + '</small>' : '')) + '</td></tr>').join('') + '</tbody></table></div>';
+    list.map(x => '<tr class="' + (x.ok ? 'r-ok' : 'r-no') + '"><td>' + x.no + (x.who ? '<small>' + esc(x.who) + '</small>' : '') + (x.ask ? '<small>' + esc(x.ask) + '</small>' : '') + '</td><td class="en ' + (x.ok ? 'yes' : 'no') + '">' + esc(x.your || '（空白）') + (x.ok ? ' ○' : ' ×') + '</td><td class="en">' + (x.ok ? '' : esc(x.ans) + (x.alts.length ? '<small>也算對：' + esc(x.alts.join('、')) + '</small>' : '')) + '</td></tr>').join('') + '</tbody></table></div>';
 }
 const WAIT_REV = t => '<div class="rev wait">📖 ' + t + '</div>';
 let revT = null;
